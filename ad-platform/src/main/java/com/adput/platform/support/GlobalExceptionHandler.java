@@ -27,6 +27,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(ApiResult.fail(ErrorCode.PARAM_INVALID, "请求体不是合法 JSON"));
     }
 
+    /** 未知路径不是服务故障：返回 404 + 40401，别让写错的 URL 看起来像后端崩了。 */
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<ApiResult<Void>> onNotFound(
+            org.springframework.web.servlet.resource.NoResourceFoundException e) {
+        return ResponseEntity.status(ErrorResponses.statusOf(ErrorCode.NOT_FOUND))
+                .body(ApiResult.fail(ErrorCode.NOT_FOUND, "接口不存在：" + e.getResourcePath()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResult<Void>> onUnexpected(Exception e) {
         log.error("未处理异常", e);

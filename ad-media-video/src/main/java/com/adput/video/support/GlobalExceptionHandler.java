@@ -21,6 +21,14 @@ public class GlobalExceptionHandler {
                 .body(ApiResult.fail(e.errorCode(), e.getMessage()));
     }
 
+    /** 未知路径返回 404 + 40401，而不是 500。 */
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<ApiResult<Void>> onNotFound(
+            org.springframework.web.servlet.resource.NoResourceFoundException e) {
+        return ResponseEntity.status(ErrorResponses.statusOf(ErrorCode.NOT_FOUND))
+                .body(ApiResult.fail(ErrorCode.NOT_FOUND, "接口不存在：" + e.getResourcePath()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResult<Void>> onOther(Exception e) {
         log.error("未处理异常", e);
