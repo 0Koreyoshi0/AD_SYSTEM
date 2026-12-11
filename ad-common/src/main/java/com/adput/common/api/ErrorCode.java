@@ -28,6 +28,16 @@ public enum ErrorCode {
         this.msg = msg;
     }
 
+    /** 由数字码反查枚举，跨站透传错误时用；未知码归入 INTERNAL_ERROR。 */
+    public static ErrorCode of(int code) {
+        for (ErrorCode value : values()) {
+            if (value.code == code) {
+                return value;
+            }
+        }
+        return INTERNAL_ERROR;
+    }
+
     public int code() {
         return code;
     }
