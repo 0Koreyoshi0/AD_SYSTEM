@@ -15,11 +15,18 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       initialization-fail-timeout: -1
-      maximum-pool-size: 5
-      minimum-idle: 1
+      maximum-pool-size: 10
+      minimum-idle: 2
 
 mybatis-plus:
   global-config:
     banner: false
   configuration:
     map-underscore-to-camel-case: true
+
+adput:
+  mall:
+    secret: ${MALL_SECRET:mall_secret_dev_change_me}
+    platform-base-url: ${PLATFORM_BASE_URL:http://127.0.0.1:8081}
+    jwt-secret: ${MALL_JWT_SECRET:mall_jwt_secret_dev_change_me_0123456789}
+    jwt-ttl-millis: 28800000
