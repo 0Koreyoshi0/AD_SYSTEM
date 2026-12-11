@@ -37,6 +37,9 @@ public class AdService {
 
     public AdSubmitResult submit(AdSubmitRequest request) {
         validate(request);
+        if (request.adId() != null) {
+            return resubmit(request);
+        }
         Ad ad = new Ad();
         ad.setMemberId(request.memberId());
         ad.setAdvertiserId(request.advertiserId() == null ? 0L : request.advertiserId());
@@ -60,8 +63,55 @@ public class AdService {
         return new AdSubmitResult(ad.getId(), ad.getStatus());
     }
 
-    public String offline(long adId, Long operatorId) {
-        Ad ad = get(adId);
+    /**
+     * 重投：只有 REJECTED / OFFLINE 可以再次送审，且必须至少改动一项实质内容。
+     * 已消耗的金额不会被重投「充值」掉。
+     */
+    private AdSubmitResult resubmit(AdSubmitRequest request) {
+        Ad existing = get(request.adId());
+        AdStatus current = AdStatus.valueOf(existing.getStatus());
+        if (current != AdStatus.REJECTED && current != AdStatus.OFFLINE) {
+            throw new BizException(ErrorCode.STATE_CONFLICT, "只有已驳回或已下线的广告可以重投，当前状态：" + current);
+        }
+        if (!current.canTransitionTo(AdStatus.AUDITING)) {
+            throw new BizException(ErrorCode.STATE_CONFLICT, "非法状态流转：" + current + " → AUDITING");
+        }
+        boolean changed = !existing.getCreativeUrl().equals(request.creativeUrl().trim())
+                || !request.target().equals(TargetParser.parse(existing.getTargetJson()))
+                || existing.getBidPrice().compareTo(request.bidPrice()) != 0
+                || existing.getBudgetTotal().compareTo(request.budgetTotal()) != 0;
+        if (!changed) {
+            throw new BizException(ErrorCode.STATE_CONFLICT, "重投必须至少修改创意、定向、出价或预算之一");
+        }
+
+        BigDecimal spent = existing.getBudgetTotal().subtract(existing.getBudgetRemaining());
+        BigDecimal remaining = request.budgetTotal().subtract(spent);
+        if (remaining.compareTo(BigDecimal.ZERO) < 0) {
+            remaining = BigDecimal.ZERO;
+        }
+
+        Ad patch = new Ad();
+        patch.setId(existing.getId());
+        patch.setTitle(request.title().trim());
+        patch.setDescription(request.description());
+        patch.setCreativeType(request.creativeType().trim().toUpperCase());
+        patch.setCreativeUrl(request.creativeUrl().trim());
+        patch.setLandingUrl(request.landingUrl().trim());
+        patch.setBillingType(request.billingType().trim().toUpperCase());
+        patch.setBidPrice(request.bidPrice());
+        patch.setBudgetTotal(request.budgetTotal());
+        patch.setBudgetRemaining(remaining);
+        patch.setScheduleStart(request.scheduleStart());
+        patch.setScheduleEnd(request.scheduleEnd());
+        patch.setTargetJson(TargetParser.toJson(request.target()));
+        patch.setStatus(AdStatus.AUDITING.name());
+        patch.setRejectReason("");
+        patch.setVersion(existing.getVersion() == null ? 1 : existing.getVersion() + 1);
+        adMapper.updateById(patch);
+        return new AdSubmitResult(existing.getId(), AdStatus.AUDITING.name());
+    }
+
+    public String offline(long adId, Long operatorId) {        Ad ad = get(adId);
         AdStatus current = AdStatus.valueOf(ad.getStatus());
         if (!current.canTransitionTo(AdStatus.OFFLINE)) {
             throw new BizException(ErrorCode.STATE_CONFLICT,

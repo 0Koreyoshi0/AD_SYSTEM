@@ -1,5 +1,7 @@
 package com.adput.common.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.util.List;
 
 /**
@@ -12,7 +14,8 @@ import java.util.List;
  */
 public record AdTarget(List<Long> categoryIds, List<String> keywords, List<String> regions, List<Integer> hours) {
 
-    /** 四维全空视为「无定向」，方案要求拒绝。 */
+    /** 四维全空视为「无定向」，方案要求拒绝。加了 @JsonIgnore，否则会被序列化成 target_json 里的 empty 字段。 */
+    @JsonIgnore
     public boolean isEmpty() {
         return isEmptyList(categoryIds) && isEmptyList(keywords) && isEmptyList(regions) && isEmptyList(hours);
     }
