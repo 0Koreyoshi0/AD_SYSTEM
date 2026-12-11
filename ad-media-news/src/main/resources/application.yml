@@ -23,3 +23,13 @@ mybatis-plus:
     banner: false
   configuration:
     map-underscore-to-camel-case: true
+
+adput:
+  news:
+    secret: ${NEWS_SECRET:news_secret_dev_change_me}
+    platform-base-url: ${PLATFORM_BASE_URL:http://127.0.0.1:8081}
+    jwt-secret: ${NEWS_JWT_SECRET:news_jwt_secret_dev_change_me_0123456789}
+    jwt-ttl-millis: 28800000
+    site-home: ${NEWS_SITE_HOME:http://127.0.0.1:8082}
+    cache-ttl-millis: 30000
+    cache-capacity: 1000

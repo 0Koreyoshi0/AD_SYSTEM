@@ -1,0 +1,52 @@
+package com.adput.news.auth;
+
+import com.adput.common.api.ApiResult;
+import com.adput.common.constant.SiteCode;
+import com.adput.common.dto.IdentityIssueRequest;
+import com.adput.common.dto.IdentityIssueResponse;
+import com.adput.common.sign.SignUtil;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+import java.util.UUID;
+
+/** 调平台 API-01 换全局 UID（超时 2s，失败由调用方降级）。 */
+@Component
+public class NewsIdentityClient {
+
+    private static final int TIMEOUT_MS = 2000;
+
+    private final RestClient restClient;
+    private final String secret;
+
+    public NewsIdentityClient(RestClient.Builder builder,
+                              @Value("${adput.news.platform-base-url}") String baseUrl,
+                              @Value("${adput.news.secret}") String secret) {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(TIMEOUT_MS);
+        factory.setReadTimeout(TIMEOUT_MS);
+        this.restClient = builder.baseUrl(baseUrl).requestFactory(factory).build();
+        this.secret = secret;
+    }
+
+    public IdentityIssueResponse issue(String localUserId, String localUserName) {
+        long ts = System.currentTimeMillis();
+        String nonce = UUID.randomUUID().toString();
+        ApiResult<IdentityIssueResponse> response = restClient.post()
+                .uri("/openapi/identity/issue")
+                .header("X-Site-Code", SiteCode.NEWS)
+                .header("X-Ts", String.valueOf(ts))
+                .header("X-Nonce", nonce)
+                .header("X-Sign", SignUtil.sign(secret, SiteCode.NEWS, "", ts, nonce))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new IdentityIssueRequest(SiteCode.NEWS, localUserId, localUserName))
+                .retrieve()
+                .body(new ParameterizedTypeReference<ApiResult<IdentityIssueResponse>>() {
+                });
+        return response == null ? null : response.data();
+    }
+}
