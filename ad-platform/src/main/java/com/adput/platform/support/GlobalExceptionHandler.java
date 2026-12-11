@@ -1,0 +1,36 @@
+package com.adput.platform.support;
+
+import com.adput.common.api.ApiResult;
+import com.adput.common.api.ErrorCode;
+import com.adput.common.exception.BizException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/** 统一异常出口：业务异常按错误码映射 HTTP 状态，未知异常一律 50001。 */
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(BizException.class)
+    public ResponseEntity<ApiResult<Void>> onBizException(BizException e) {
+        ErrorCode code = e.errorCode();
+        return ResponseEntity.status(ErrorResponses.statusOf(code)).body(ApiResult.fail(code, e.getMessage()));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResult<Void>> onUnreadableBody(HttpMessageNotReadableException e) {
+        return ResponseEntity.badRequest().body(ApiResult.fail(ErrorCode.PARAM_INVALID, "请求体不是合法 JSON"));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiResult<Void>> onUnexpected(Exception e) {
+        log.error("未处理异常", e);
+        return ResponseEntity.status(ErrorResponses.statusOf(ErrorCode.INTERNAL_ERROR))
+                .body(ApiResult.fail(ErrorCode.INTERNAL_ERROR));
+    }
+}

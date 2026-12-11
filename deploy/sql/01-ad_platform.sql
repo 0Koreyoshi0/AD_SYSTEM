@@ -106,9 +106,11 @@ CREATE TABLE IF NOT EXISTS user_profile (
   id          BIGINT      NOT NULL AUTO_INCREMENT PRIMARY KEY,
   uid         VARCHAR(32) NOT NULL COMMENT '全局 UID，如 U100001',
   nickname    VARCHAR(64)          DEFAULT NULL,
-  source_site VARCHAR(32)          DEFAULT NULL COMMENT '首次来源站点',
-  created_at  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE KEY uk_uid (uid)
+  source_site   VARCHAR(32)          DEFAULT NULL COMMENT '首次来源站点',
+  local_user_id VARCHAR(64)          DEFAULT NULL COMMENT '来源站点本地账号标识（跨站身份幂等映射）',
+  created_at    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_uid (uid),
+  UNIQUE KEY uk_site_local (source_site, local_user_id)
 ) COMMENT '全局用户档案';
 
 -- 兴趣标签

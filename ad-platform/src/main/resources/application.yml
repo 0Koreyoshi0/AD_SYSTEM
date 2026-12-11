@@ -2,6 +2,10 @@ server:
   port: 8081
 
 spring:
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
   application:
     name: ad-platform
   datasource:
@@ -11,11 +15,18 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       initialization-fail-timeout: -1
-      maximum-pool-size: 5
-      minimum-idle: 1
+      maximum-pool-size: 10
+      minimum-idle: 2
 
 mybatis-plus:
   global-config:
     banner: false
   configuration:
     map-underscore-to-camel-case: true
+
+adput:
+  platform:
+    secret: ${PLATFORM_SECRET:platform_secret_dev_change_me}
+    site-code: platform
+    member-code: M_PLATFORM_001
+    ticket-ttl-seconds: 1800
