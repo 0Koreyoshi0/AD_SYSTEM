@@ -64,8 +64,10 @@ public class InterestService {
 
         BigDecimal factor = isLongStay(request.staySeconds()) ? LONG_STAY_FACTOR : BigDecimal.ONE;
         List<String> changed = new ArrayList<>();
-        if (notBlank(request.categoryName())) {
-            changed.add(upsertTag(request.uid(), "CATEGORY", request.categoryName().trim(),
+        // 类目标签优先用 categoryId：广告定向里存的是 ID，两边必须用同一把钥匙才能命中
+        String categoryTagValue = notBlank(request.categoryId()) ? request.categoryId().trim() : request.categoryName();
+        if (notBlank(categoryTagValue)) {
+            changed.add(upsertTag(request.uid(), "CATEGORY", categoryTagValue.trim(),
                     ALPHA_CATEGORY.multiply(factor), now));
         }
         if (notBlank(request.keywords())) {

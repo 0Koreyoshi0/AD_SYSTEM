@@ -50,6 +50,12 @@ class InterestFlowTest {
                 + "\"staySeconds\":" + staySeconds + ",\"eventTime\":null}";
     }
 
+    /** 只比较类目标签：关键词标签的权重可能更高，拿 tags[0] 会误判。 */
+    private static Number maxCategoryWeight(String json) {
+        java.util.List<Number> weights = JsonPath.read(json, "$.data.tags[?(@.tagType=='CATEGORY' && @.tagValue=='6')].weight");
+        return weights.stream().mapToDouble(Number::doubleValue).max().orElse(0d);
+    }
+
     @Test
     void browse_同一商品两次_权重递增且不超过100() throws Exception {
         mockMvc.perform(signed(post("/openapi/behavior/browse"), MALL_SITE, MALL_SECRET, UID)
@@ -62,7 +68,7 @@ class InterestFlowTest {
         String first = mockMvc.perform(signed(get("/openapi/interest/" + UID), MALL_SITE, MALL_SECRET, UID))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        Number weightAfterFirst = JsonPath.read(first, "$.data.tags[0].weight");
+        Number weightAfterFirst = maxCategoryWeight(first);
 
         mockMvc.perform(signed(post("/openapi/behavior/browse"), MALL_SITE, MALL_SECRET, UID)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -72,7 +78,7 @@ class InterestFlowTest {
         String second = mockMvc.perform(signed(get("/openapi/interest/" + UID), MALL_SITE, MALL_SECRET, UID))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        Number weightAfterSecond = JsonPath.read(second, "$.data.tags[0].weight");
+        Number weightAfterSecond = maxCategoryWeight(second);
 
         assertTrue(weightAfterSecond.doubleValue() > weightAfterFirst.doubleValue(),
                 "第二次行为应提升权重：" + weightAfterFirst + " → " + weightAfterSecond);
