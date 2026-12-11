@@ -23,3 +23,12 @@ mybatis-plus:
     banner: false
   configuration:
     map-underscore-to-camel-case: true
+
+adput:
+  video:
+    secret: ${VIDEO_SECRET:video_secret_dev_change_me}
+    platform-base-url: ${PLATFORM_BASE_URL:http://127.0.0.1:8081}
+    jwt-secret: ${VIDEO_JWT_SECRET:video_jwt_secret_dev_change_me_0123456789}
+    jwt-ttl-millis: 28800000
+    cache-ttl-millis: 30000
+    cache-capacity: 1000
