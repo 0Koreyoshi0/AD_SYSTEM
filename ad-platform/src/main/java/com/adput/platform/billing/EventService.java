@@ -34,11 +34,14 @@ public class EventService {
     private final AdEventMapper adEventMapper;
     private final AdMapper adMapper;
     private final FrequencyGuard frequencyGuard;
+    private final BudgetService budgetService;
 
-    public EventService(AdEventMapper adEventMapper, AdMapper adMapper, FrequencyGuard frequencyGuard) {
+    public EventService(AdEventMapper adEventMapper, AdMapper adMapper, FrequencyGuard frequencyGuard,
+                        BudgetService budgetService) {
         this.adEventMapper = adEventMapper;
         this.adMapper = adMapper;
         this.frequencyGuard = frequencyGuard;
+        this.budgetService = budgetService;
     }
 
     public AdEventBatchResult ingest(String siteCode, List<AdEventItem> events) {
@@ -94,8 +97,12 @@ public class EventService {
             BigDecimal cost = BillingCalculator.cost(parseBillingType(ad.getBillingType()),
                     ad.getBidPrice(), eventType);
             if (cost.signum() > 0) {
-                adEventMapper.updateCost(row.getId(), cost);
-                totalCost = totalCost.add(cost);
+                // 扣费成功才写事件成本与累计；预算不足则广告被置 EXHAUSTED，事件保留但成本为 0
+                String bizType = eventType == EventType.IMPRESSION ? "EXPOSE" : "CLICK";
+                if (budgetService.deduct(item.adId(), cost, bizType, item.eventId())) {
+                    adEventMapper.updateCost(row.getId(), cost);
+                    totalCost = totalCost.add(cost);
+                }
             }
         }
         log.debug("事件接入 site={} accepted={} duplicated={} rejected={} cost={}",
