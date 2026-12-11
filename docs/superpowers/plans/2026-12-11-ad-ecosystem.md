@@ -16,10 +16,13 @@
 
 以下约束对**每个任务**都生效，不再逐条重复：
 
-- **JDK 21（只在本项目内生效，不改任何全局环境变量）**：本机 `JAVA_HOME` 仍指向 JDK 26，**保持不动**。所有 Maven 命令一律走项目内包装脚本 `.\scripts\mvn21.ps1`——它在自己的子进程里把 `JAVA_HOME` 指向 `C:\Program Files\Java\jdk-21` 再调用 `mvn`，脚本退出即失效，不污染当前 shell，也不写用户/系统环境变量。IDE 中把**本项目的 Project SDK** 设为 21（仅该项目生效，写在 `.idea/` 里）。**禁止直接执行裸 `mvn`。**
-- 版本：Spring Boot **3.3.5**、MyBatis-Plus **3.5.7**（`mybatis-plus-spring-boot3-starter`）、MySQL 驱动 **8.0.33**、`maven.compiler.release=21`。
+- **JDK 21（只在本项目内生效，不改任何全局环境变量）**：本机 `JAVA_HOME` 仍指向 JDK 26，**保持不动**。所有 Maven 命令一律走项目内包装脚本 `.\scripts\mvn21.cmd`——它在自己的子进程里把 `JAVA_HOME` 指向 `C:\Program Files\Java\jdk-21` 再调用 `mvn`，脚本退出即失效，不污染当前 shell，也不写用户/系统环境变量。**主入口用 `.cmd`**：本机是 Windows PowerShell 5.1 且执行策略 `RemoteSigned`，未签名 `.ps1` 会被拒（`UnauthorizedAccess`），`.cmd` 不受执行策略限制；`.ps1` 版本保留给 `-ExecutionPolicy Bypass` 或 PS7 环境。IDE 中把**本项目的 Project SDK** 设为 21（仅该项目生效，写在 `.idea/` 里）。**禁止直接执行裸 `mvn`。**
+- 版本：Spring Boot **3.3.0**（本机缓存已有；3.3.5 需从 central 下载，实测约 1KB/s，暂用 3.3.0）、MyBatis-Plus **3.5.7**（`mybatis-plus-spring-boot3-starter`）、MySQL 驱动 **8.0.33**、`maven.compiler.release=21`。
 - **不使用 Lombok**（避免 JDK 版本耦合：实体手写 getter/setter，DTO 用 `record`）。
 - **不使用 Redis、不使用 Docker**（本机均无）。nonce 去重用表 `api_nonce`；缓存用 Caffeine 或 `ConcurrentHashMap`。
+- **Maven 本地仓库在项目内**：`.mvn/maven.config` 固定 `-Dmaven.repo.local=.m2repo`（DSH 沙箱只允许写工作区，写 `~/.m2` 会 `AccessDeniedException`）；首次可用 `robocopy %USERPROFILE%\.m2\repository .m2repo /E` 从本机缓存播种。
+- **不使用 actuator**：就绪判断统一为「端口可连 + 日志出现 `Started <App>`」。
+- **测试 Mock 机制**：Mockito 一律用 subclass mock maker（`src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker` 内容 `mock-maker-subclass`），沙箱内 inline mock maker 无法 self-attach。
 - 数据库：本机 MySQL 8.0 @ `127.0.0.1:3306`，5 个库 `ad_mall` / `ad_platform` / `ad_news` / `ad_video` / `ad_test`；账号密码从 `.env` 读取（模板 `.env.example`）。
 - 端口固定：mall **8080**、platform **8081**、news **8082**、video **8083**。
 - **禁止跨库 SQL**：每个应用只允许一个 `DataSource`；代码中不得出现 `ad_platform.` 之类库名前缀（见方案 §5.5）。
@@ -82,7 +85,7 @@
 - Create: `pom.xml`（聚合父 POM，`packaging=pom`，`<modules>` 列 5 个模块）
 - Create: `ad-common/pom.xml`、`ad-mall/pom.xml`、`ad-platform/pom.xml`、`ad-media-news/pom.xml`、`ad-media-video/pom.xml`
 - Create: `ad-platform/src/main/java/com/adput/platform/AdPlatformApplication.java`（其余 3 个应用同构：`AdMallApplication`、`NewsApplication`、`VideoApplication`）
-- Create: 各应用 `src/main/resources/application.yml`（端口、datasource、actuator）
+- Create: 各应用 `src/main/resources/application.yml`（端口、datasource）
 - Create: `ad-platform/src/test/java/com/adput/platform/ApplicationContextTest.java`（其余 3 个应用各一份）
 - Create: `scripts/mvn21.ps1`、`scripts/mvn21.cmd`、`.env.example`、`.gitignore`
 
@@ -138,19 +141,19 @@ class ApplicationContextTest {
 }
 ```
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test`
 Expected: FAIL（`spring-boot-starter` 相关 Bean 或 datasource 缺失导致上下文起不来）
 
 - [ ] **Step 4: 补齐配置让上下文启动（datasource 懒连接、MyBatis-Plus 关闭 banner）并重跑**
 
-Run: `.\scripts\mvn21.ps1 -q test`
+Run: `.\scripts\mvn21.cmd -q test`
 Expected: BUILD SUCCESS，4 个模块测试全通过
 
-- [ ] **Step 5: 启动 platform 验证端口与 health**
+- [ ] **Step 5: 启动 platform 验证端口与启动日志**
 
-Run（后台）: `.\scripts\mvn21.ps1 -q -pl ad-platform -am spring-boot:run`
-Run: `(Invoke-RestMethod http://127.0.0.1:8081/actuator/health).status`
-Expected: `UP`；随后停掉进程
+Run（后台）: `.\scripts\mvn21.cmd -B -DskipTests package`，再用 `"C:\Program Files\Java\jdk-21\bin\java.exe" -jar "ad-platform\target\ad-platform-1.0.0.jar"` 启动（jar 路径含空格，`-jar` 的值必须加引号）
+Run: 轮询端口——`Test-NetConnection 127.0.0.1 -Port 8081`
+Expected: 端口可连 = `True`，且启动日志出现 `Started AdPlatformApplication`；随后停掉进程
 
 - [ ] **Step 6: Commit**
 
@@ -192,7 +195,7 @@ class AdStatusTest {
 }
 ```
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-common test`
+Run: `.\scripts\mvn21.cmd -q -pl ad-common test`
 Expected: FAIL（编译错误：`SignUtil` 不存在）
 
 - [ ] **Step 2: 实现 `SignUtil` 与 `ErrorCode` / `ApiResult`**
@@ -205,7 +208,7 @@ Expected: FAIL（编译错误：`SignUtil` 不存在）
 
 - [ ] **Step 4: 运行测试**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-common test`
+Run: `.\scripts\mvn21.cmd -q -pl ad-common test`
 Expected: PASS（3 个测试类全绿）
 
 - [ ] **Step 5: Commit**
@@ -291,7 +294,7 @@ git commit -m "feat: 四库 DDL 与种子数据，附幂等初始化脚本"
 @Test void verify_正确票据_返回validTrue() {}
 ```
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dgroups=db`
 Expected: FAIL（401/404，控制器未实现）
 
 - [ ] **Step 2: 实现 `SiteAuthService` 与 `SignatureInterceptor`**
@@ -304,7 +307,7 @@ Expected: FAIL（401/404，控制器未实现）
 
 - [ ] **Step 4: 运行测试**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dgroups=db`
 Expected: PASS（5 个用例）
 
 - [ ] **Step 5: 手工验证一次真实请求**
@@ -351,7 +354,7 @@ git commit -m "feat: 平台身份中心与跨站签名拦截器"
 @Test void jwt_过期token_返回40102() {}   // 用生成已过期 token 的方式
 ```
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dgroups=db`
 Expected: FAIL
 
 - [ ] **Step 2: 实现 `JwtService`（签发/解析/过期）与 `AuthInterceptor`**
@@ -364,7 +367,7 @@ Expected: FAIL
 
 - [ ] **Step 4: 运行测试**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dgroups=db`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -401,7 +404,7 @@ git commit -m "feat: 平台会员管理与JWT登录鉴权"
 @Test void product_下架商品不出现在消费者列表() {}
 ```
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-mall -am test -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-mall -am test -Dgroups=db`
 Expected: FAIL
 
 - [ ] **Step 2: 实现登录与 UID 绑定**
@@ -414,7 +417,7 @@ Expected: FAIL
 
 - [ ] **Step 4: 运行测试**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-mall -am test -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-mall -am test -Dgroups=db`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -451,7 +454,7 @@ git commit -m "feat: 电商站账号、全局UID绑定与商品类目管理"
 @Test void 上报成功_reported置1() {}
 ```
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-mall -am test`
+Run: `.\scripts\mvn21.cmd -q -pl ad-mall -am test`
 Expected: FAIL
 
 - [ ] **Step 2: 实现埋点与异步上报**
@@ -464,7 +467,7 @@ Expected: FAIL
 
 - [ ] **Step 4: 运行测试**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-mall -am test`
+Run: `.\scripts\mvn21.cmd -q -pl ad-mall -am test`
 Expected: PASS（4 个用例，含耗时断言）
 
 - [ ] **Step 5: Commit**
@@ -504,12 +507,12 @@ git commit -m "feat: 商品浏览采集与异步重试上报"
 @Test void putInterest_删除标签_下次查询不再出现() {}
 ```
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dgroups=db`
 Expected: FAIL
 
 - [ ] **Step 2: 实现权重计算器（纯函数，先单测通过）**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dtest=InterestWeightCalculatorTest`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dtest=InterestWeightCalculatorTest`
 Expected: PASS
 
 - [ ] **Step 3: 实现行为接收与档案读写**
@@ -518,7 +521,7 @@ Expected: PASS
 
 - [ ] **Step 4: 运行测试**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dgroups=db`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -558,7 +561,7 @@ git commit -m "feat: 行为接收与用户兴趣档案（含时间衰减权重�
 @Test void slotRegister_重复slotCode_返回40901() {}
 ```
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dgroups=db`
 Expected: FAIL
 
 - [ ] **Step 2: 实现提交与校验**
@@ -571,7 +574,7 @@ Expected: FAIL
 
 - [ ] **Step 4: 运行测试**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dgroups=db`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -602,7 +605,7 @@ git commit -m "feat: 广告提交、广告位注册与状态机"
 @Test void audit_驳回后修改重投_允许再次AUDITING() {}   // REJECTED -> AUDITING
 ```
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dgroups=db`
 Expected: FAIL
 
 - [ ] **Step 2: 实现审核**
@@ -613,7 +616,7 @@ Expected: FAIL
 
 - [ ] **Step 4: 运行测试**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dgroups=db`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -648,7 +651,7 @@ git commit -m "feat: 广告审核与驳回重投"
 @Test void stat_非本人广告_返回40301() {}
 ```
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-mall -am test`
+Run: `.\scripts\mvn21.cmd -q -pl ad-mall -am test`
 Expected: FAIL
 
 - [ ] **Step 2: 实现投放入口**（表单校验镜像平台规则：预算 ≥10、URL scheme、定向非空）
@@ -657,7 +660,7 @@ Expected: FAIL
 
 - [ ] **Step 4: 运行测试**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-mall -am test`
+Run: `.\scripts\mvn21.cmd -q -pl ad-mall -am test`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -699,14 +702,14 @@ git commit -m "feat: 电商站广告创建入口与效果看板"
 @Test void serve_无匹配_返回兜底且code0() {}
 ```
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dtest=MatchServiceTest`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dtest=MatchServiceTest`
 Expected: FAIL
 
 - [ ] **Step 2: 实现 `MatchService.rank`（纯函数）**
 
 `score = 100*(0.6*match + 0.2*bidNorm + 0.2*ctrNorm)`；`match` 类目命中取最高类目权重归一值，关键词命中取最高关键词权重×0.8 归一值，无定向=0.3；`ctrNorm=(clicks+1)/(impressions+100)`；`bidNorm=bid/maxBid`（同批候选内归一，`maxBid=0` 时该分项取 0）。
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dtest=MatchServiceTest`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dtest=MatchServiceTest`
 Expected: PASS
 
 - [ ] **Step 3: 实现召回与接口**
@@ -715,7 +718,7 @@ Expected: PASS
 
 - [ ] **Step 4: 运行接口测试**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dgroups=db`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -753,7 +756,7 @@ git commit -m "feat: 广告定向召回与加权排序（精准投放核心）"
 @Test void articleList_返回种子12篇中的第一页() {}
 ```
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-media-news -am test`
+Run: `.\scripts\mvn21.cmd -q -pl ad-media-news -am test`
 Expected: FAIL
 
 - [ ] **Step 2: 实现 `AdClient` 与签名**
@@ -766,7 +769,7 @@ Expected: FAIL
 
 - [ ] **Step 4: 运行测试**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-media-news -am test`
+Run: `.\scripts\mvn21.cmd -q -pl ad-media-news -am test`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -799,7 +802,7 @@ git commit -m "feat: 新闻站广告位接入与降级兜底"
 @Test void slot_平台不可达_返回空广告且feed正常() {}
 ```
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-media-video -am test`
+Run: `.\scripts\mvn21.cmd -q -pl ad-media-video -am test`
 Expected: FAIL
 
 - [ ] **Step 2: 实现 feed 与贴片**
@@ -808,7 +811,7 @@ Expected: FAIL
 
 - [ ] **Step 3: 运行测试**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-media-video -am test`
+Run: `.\scripts\mvn21.cmd -q -pl ad-media-video -am test`
 Expected: PASS
 
 - [ ] **Step 4: Commit**
@@ -847,12 +850,12 @@ git commit -m "feat: 短视频站视频流与贴片广告接入"
 @Test void ingest_超频_拒计费但accepted() {}
 ```
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dgroups=db`
 Expected: FAIL
 
 - [ ] **Step 2: 实现计费计算器（纯函数）**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dtest=BillingCalculatorTest`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dtest=BillingCalculatorTest`
 Expected: PASS
 
 - [ ] **Step 3: 实现事件接入**
@@ -861,7 +864,7 @@ Expected: PASS
 
 - [ ] **Step 4: 运行测试**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dgroups=db`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -898,7 +901,7 @@ git commit -m "feat: 广告事件接入、幂等与CPM/CPC计费"
 @Test void markExpired_重复调用_幂等() {}
 ```
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dtest=BudgetConcurrencyTest -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dtest=BudgetConcurrencyTest -Dgroups=db`
 Expected: FAIL
 
 - [ ] **Step 2: 实现原子扣减**
@@ -911,7 +914,7 @@ Expected: FAIL
 
 - [ ] **Step 4: 运行测试**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dtest=BudgetConcurrencyTest -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dtest=BudgetConcurrencyTest -Dgroups=db`
 Expected: PASS（含 100 线程用例）
 
 - [ ] **Step 5: Commit**
@@ -951,7 +954,7 @@ git commit -m "feat: 预算原子扣减、流水与广告自动下线"
 @Test void revenue_平台不可达_返回缓存并标记stale() {}
 ```
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-media-news -am test`
+Run: `.\scripts\mvn21.cmd -q -pl ad-media-news -am test`
 Expected: FAIL
 
 - [ ] **Step 2: 实现点击中转（先计费后跳转，异常不阻塞跳转）**
@@ -960,7 +963,7 @@ Expected: FAIL
 
 - [ ] **Step 4: 运行测试**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-media-news -am test`
+Run: `.\scripts\mvn21.cmd -q -pl ad-media-news -am test`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
@@ -996,7 +999,7 @@ git commit -m "feat: 媒体站曝光点击上报与点击中转"
 @Test void stat_事件在23_59_59_归当天() {}            // Review Focus #4
 ```
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dgroups=db`
 Expected: FAIL
 
 - [ ] **Step 2: 实现聚合查询与日结**
@@ -1005,7 +1008,7 @@ Expected: FAIL
 
 - [ ] **Step 3: 运行测试**
 
-Run: `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dgroups=db`
+Run: `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dgroups=db`
 Expected: PASS
 
 - [ ] **Step 4: Commit**
@@ -1203,7 +1206,7 @@ Expected: FAIL（应用未启动）
 
 - [ ] **Step 2: 写 `start-all.ps1` / `stop-all.ps1`**
 
-`.\scripts\mvn21.ps1 -q -DskipTests package` → 用 `& 'C:\Program Files\Java\jdk-21\bin\java.exe' -jar` 启动四个 jar（`-Xmx256m`，不依赖 `JAVA_HOME`），等待 `/actuator/health` 全部 UP（最多 60s）。
+`.\scripts\mvn21.cmd -q -DskipTests package` → 用 `& 'C:\Program Files\Java\jdk-21\bin\java.exe' -jar` 启动四个 jar（`-Xmx256m`，不依赖 `JAVA_HOME`），等待 `/actuator/health` 全部 UP（最多 60s）。
 
 - [ ] **Step 3: 全链路跑通**
 
@@ -1238,12 +1241,12 @@ git commit -m "feat: 一键部署脚本、数据隔离断言与端到端验收"
 
 | 目的 | 命令 | 说明 |
 |---|---|---|
-| 确认 JDK 版本 | `.\scripts\mvn21.ps1 -v` | 输出必须是 `Java version: 21.*`，不是 26 |
-| 全量单测 | `.\scripts\mvn21.ps1 -q test` | 不连库，任何机器可跑 |
-| 全量含 DB 测试 | `.\scripts\mvn21.ps1 -q test -Dgroups=db` | 需 `.env` 配好 MySQL |
-| 单模块测试 | `.\scripts\mvn21.ps1 -q -pl ad-platform -am test` | `-am` 会连带编译 `ad-common` |
-| 单测单个类 | `.\scripts\mvn21.ps1 -q -pl ad-platform -am test -Dtest=MatchServiceTest` | 调公式时最常用 |
-| 打包 | `.\scripts\mvn21.ps1 -q -DskipTests package` | 产出 4 个可执行 jar |
+| 确认 JDK 版本 | `.\scripts\mvn21.cmd -v` | 输出必须是 `Java version: 21.*`，不是 26 |
+| 全量单测 | `.\scripts\mvn21.cmd -q test` | 不连库，任何机器可跑 |
+| 全量含 DB 测试 | `.\scripts\mvn21.cmd -q test -Dgroups=db` | 需 `.env` 配好 MySQL |
+| 单模块测试 | `.\scripts\mvn21.cmd -q -pl ad-platform -am test` | `-am` 会连带编译 `ad-common` |
+| 单测单个类 | `.\scripts\mvn21.cmd -q -pl ad-platform -am test -Dtest=MatchServiceTest` | 调公式时最常用 |
+| 打包 | `.\scripts\mvn21.cmd -q -DskipTests package` | 产出 4 个可执行 jar |
 | 建库 | `.\scripts\init-db.ps1` | 幂等，可重复执行 |
 | 库校验 | `.\scripts\verify-db.ps1` | 断言种子数据条数 |
 | 数据隔离断言 | `.\scripts\check-isolation.ps1` | 必须 `cross-db-refs=0` |
@@ -1253,7 +1256,7 @@ git commit -m "feat: 一键部署脚本、数据隔离断言与端到端验收"
 | 前端单测 | `npm --prefix web/<app> run test:unit` | app ∈ mall/platform/news/video |
 | 前端构建 | `npm --prefix web/<app> run build` | 4 个都要绿 |
 
-> **不要直接敲 `mvn`**：那样会用 `JAVA_HOME` 里的 JDK 26，Spring Boot 3.3 与测试框架会在类版本/字节码增强阶段报错。所有 Maven 调用统一走 `scripts\mvn21.ps1`（或 `mvn21.cmd`）。
+> **不要直接敲 `mvn`**：那样会用 `JAVA_HOME` 里的 JDK 26，Spring Boot 3.3 与测试框架会在类版本/字节码增强阶段报错。所有 Maven 调用统一走 `scripts\mvn21.cmd`（PS7 或 `-ExecutionPolicy Bypass` 环境可用同内容的 `scripts\mvn21.ps1`）。
 
 ---
 

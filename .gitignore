@@ -33,3 +33,6 @@ Desktop.ini
 
 # ===== 执行技能临时工作区 =====
 .superpowers/
+
+# ===== 项目内 Maven 本地仓库 =====
+.m2repo/
