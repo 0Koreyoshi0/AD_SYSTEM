@@ -1,0 +1,35 @@
+# ===== 构建产物 =====
+target/
+*.class
+*.jar
+!**/maven-wrapper.jar
+
+# ===== 前端 =====
+node_modules/
+dist/
+.vite/
+*.local
+
+# ===== 运行日志 =====
+logs/
+*.log
+
+# ===== 密钥与环境（绝不提交）=====
+.env
+.env.local
+.env.*.local
+
+# ===== IDE =====
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+
+# ===== 操作系统 =====
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# ===== 执行技能临时工作区 =====
+.superpowers/
