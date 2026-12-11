@@ -54,8 +54,9 @@ CREATE TABLE IF NOT EXISTS browse_log (
   category_id  BIGINT      NOT NULL,
   keywords     VARCHAR(512)         DEFAULT NULL,
   stay_seconds INT         NOT NULL DEFAULT 0,
-  reported     TINYINT     NOT NULL DEFAULT 0 COMMENT '0未上报 1已上报',
+  reported     TINYINT     NOT NULL DEFAULT 0 COMMENT '0未上报 1已上报 2放弃',
   retry_count  INT         NOT NULL DEFAULT 0,
+  last_try_at  DATETIME             DEFAULT NULL COMMENT '最后一次上报尝试时间（指数退避用）',
   created_at   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_reported (reported, created_at),
   KEY idx_consumer (consumer_id, created_at)
