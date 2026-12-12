@@ -118,13 +118,16 @@ cmd /c scripts\mvn21.cmd -B -pl ad-platform -am test   # 只跑某个模块
 
 跨站接口统一要求 `X-Site-Code / X-Ts / X-Nonce / X-Sign`（可选 `X-Uid`），签名算法 `Base64URL(HMAC_SHA256(secret, siteCode|uid|ts|nonce))`，时间窗 ±300 秒，nonce 由 `api_nonce` 唯一键防重放。
 
-## 八、文档
+## 八、文档（本地留存，不纳入版本库）
 
-| 文档 | 内容 |
+设计与验收文档放在本地 `docs/` 目录，已由 `.gitignore` 排除；仓库只保留代码、脚本与部署说明。
+
+| 文档（本地 `docs/` 下） | 内容 |
 |---|---|
-| [项目实现方案](docs/多站点广告精准投放生态圈-项目实现方案.md) | 需求分析、12 张数据流图、体系架构、每个模块的输入输出与接口契约、DDL 与隔离性检查 |
-| [实施计划](docs/superpowers/plans/2026-12-11-ad-ecosystem.md) | 23 个可执行任务，每个任务含验收命令 |
-| [后端验收说明](docs/验收说明.md) | 已完成任务的验收证据、关键设计取舍、端到端演示脚本 |
+| `多站点广告精准投放生态圈-项目实现方案.md` | 需求分析、12 张数据流图、体系架构、每个模块的输入输出与接口契约、DDL 与隔离性检查 |
+| `superpowers/plans/2026-12-11-ad-ecosystem.md` | 23 个可执行任务，每个任务含验收命令 |
+| `验收说明.md` | 已完成任务的验收证据、关键设计取舍、端到端演示脚本 |
+| `部署手册.md` | 环境要求、五步部署、验收命令、IDEA 配置、常见问题 |
 
 ## 九、目录结构
 
@@ -136,7 +139,7 @@ ad-media-news/  新闻媒体站
 ad-media-video/ 短视频媒体站
 deploy/sql/     4 个库的 DDL 与种子数据
 scripts/        初始化、校验、构建包装脚本
-docs/           设计文档与计划
+docs/           设计文档与计划（本地留存，不纳入版本库）
 ```
 
 ## 十、安全与合规约定
@@ -159,5 +162,5 @@ scripts\stop-all.cmd         # 停服
 ```
 
 实测（2026-12-12）：`E2E_PASSED (SC-01..SC-10)`、`ISOLATION_CHECK_PASSED`、
-`ok=200/200 ... throughput=65.1 req/s`。部署细节、启动顺序、IDEA 配置与常见问题见
-[部署手册](docs/部署手册.md)。
+`ok=200/200 ... throughput=65.1 req/s`。部署细节、启动顺序、IDEA 配置与常见问题见本地
+`docs/部署手册.md`（不纳入版本库）。
