@@ -1,0 +1,16 @@
+{
+  "name": "ad-put-web",
+  "private": true,
+  "version": "1.0.0",
+  "description": "多站点广告生态圈前端（四个独立应用）",
+  "workspaces": [
+    "mall-web",
+    "platform-web",
+    "news-web",
+    "video-web"
+  ],
+  "scripts": {
+    "test:unit": "npm run test:unit --workspaces --if-present",
+    "build:all": "npm run build --workspaces --if-present"
+  }
+}
