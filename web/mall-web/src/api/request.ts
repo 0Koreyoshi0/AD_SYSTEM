@@ -1,4 +1,4 @@
-import axios, { type AxiosError, type AxiosInstance, type AxiosResponse } from 'axios'
+import axios, { type AxiosError, type AxiosInstance, type AxiosRequestConfig, type AxiosResponse } from 'axios'
 
 /** 与后端 `com.adput.common.api.ApiResult` 对齐：HTTP 200 且 code=0 才算成功。 */
 export interface ApiResult<T> {
@@ -49,7 +49,7 @@ export function setUnauthorizedHandler(handler: () => void): void {
 export interface RequestClient {
   /** 暴露 axios 实例，测试注入 adapter、业务侧挂额外拦截器时用。 */
   instance: AxiosInstance
-  get<T>(url: string, params?: Record<string, unknown>): Promise<T>
+  get<T>(url: string, params?: Record<string, unknown>, config?: AxiosRequestConfig): Promise<T>
   post<T>(url: string, body?: unknown): Promise<T>
   put<T>(url: string, body?: unknown): Promise<T>
   del<T>(url: string, params?: Record<string, unknown>): Promise<T>
@@ -93,8 +93,8 @@ export function createRequest(baseURL: string): RequestClient {
 
   return {
     instance,
-    get: <T>(url: string, params?: Record<string, unknown>) =>
-      unwrap<T>(instance.get<ApiResult<T>>(url, { params })),
+    get: <T>(url: string, params?: Record<string, unknown>, config?: AxiosRequestConfig) =>
+      unwrap<T>(instance.get<ApiResult<T>>(url, { ...config, params })),
     post: <T>(url: string, body?: unknown) => unwrap<T>(instance.post<ApiResult<T>>(url, body)),
     put: <T>(url: string, body?: unknown) => unwrap<T>(instance.put<ApiResult<T>>(url, body)),
     del: <T>(url: string, params?: Record<string, unknown>) =>
