@@ -34,22 +34,26 @@ class MallAdStaleTest {
     void listAd_平台不可达_返回缓存并标记stale() throws Exception {
         AdRef ref = new AdRef();
         ref.setMerchantId(1L);
-        ref.setPlatformAdId(8888L + (System.currentTimeMillis() % 1000));
+        // ad_ref.uk_platform_ad 是唯一键：用纳秒取模保证每次运行都不撞，且断言后清理，测试可重复执行
+        ref.setPlatformAdId(9_000_000_000L + Math.abs(System.nanoTime() % 1_000_000_000L));
         ref.setTitle("缓存广告");
         ref.setStatus("ONLINE");
         ref.setSyncedAt(LocalDateTime.now().minusHours(2));
         adRefMapper.insert(ref);
+        try {
+            String body = "{\"username\":\"malladmin\",\"password\":\"Admin@123\",\"userType\":\"MERCHANT\"}";
+            String loginJson = mockMvc.perform(post("/api/mall/login")
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            String token = JsonPath.read(loginJson, "$.data.token");
 
-        String body = "{\"username\":\"malladmin\",\"password\":\"Admin@123\",\"userType\":\"MERCHANT\"}";
-        String loginJson = mockMvc.perform(post("/api/mall/login")
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        String token = JsonPath.read(loginJson, "$.data.token");
-
-        mockMvc.perform(get("/api/mall/ad").header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data[0].stale").value(true));
+            mockMvc.perform(get("/api/mall/ad").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(0))
+                    .andExpect(jsonPath("$.data[0].stale").value(true));
+        } finally {
+            adRefMapper.deleteById(ref.getId());
+        }
     }
 }

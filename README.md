@@ -145,3 +145,19 @@ docs/           设计文档与计划
 - 站点密钥按站点隔离：媒体站拿不到平台密钥，也拿不到其它站点密钥
 - 广告素材接口不返回出价、得分、预算等商业敏感字段
 - 演示口令统一为 `Admin@123`，仅用于本地实验环境
+
+## 一键起停与端到端验收
+
+后端打包完成后，用三个脚本完成验收（本机执行策略为 Restricted，故都提供了 `.cmd` 包装）：
+
+```powershell
+scripts\start-all.cmd        # 起 4 个服务（platform 先），等到 8080~8083 全部可连
+scripts\e2e.cmd              # SC-01~SC-10 端到端业务闭环，全绿输出 E2E_PASSED
+scripts\check-isolation.cmd  # NFR-07 站点隔离静态自检
+scripts\bench.cmd            # NFR-01 投放接口冒烟（200 请求）
+scripts\stop-all.cmd         # 停服
+```
+
+实测（2026-12-12）：`E2E_PASSED (SC-01..SC-10)`、`ISOLATION_CHECK_PASSED`、
+`ok=200/200 ... throughput=65.1 req/s`。部署细节、启动顺序、IDEA 配置与常见问题见
+[部署手册](docs/部署手册.md)。
