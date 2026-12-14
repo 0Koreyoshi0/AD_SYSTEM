@@ -3,6 +3,9 @@ target/
 *.class
 *.jar
 !**/maven-wrapper.jar
+# 部署打包中间产物（scp 上传后即可删）
+dist-backend/
+adput-*.tar.gz
 
 # ===== 前端 =====
 node_modules/
