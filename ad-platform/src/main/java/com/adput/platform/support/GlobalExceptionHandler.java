@@ -35,6 +35,14 @@ public class GlobalExceptionHandler {
                 .body(ApiResult.fail(ErrorCode.NOT_FOUND, "接口不存在：" + e.getResourcePath()));
     }
 
+    /** 方法用错（如 GET 接口被 POST）不是服务故障：给 405 + 可读提示，别混成 50001。 */
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiResult<Void>> onMethodNotAllowed(
+            org.springframework.web.HttpRequestMethodNotSupportedException e) {
+        return ResponseEntity.status(org.springframework.http.HttpStatus.METHOD_NOT_ALLOWED)
+                .body(ApiResult.fail(ErrorCode.PARAM_INVALID,
+                        "不支持的请求方法：" + e.getMethod() + "，请改用 " + e.getSupportedHttpMethods()));
+    }
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResult<Void>> onUnexpected(Exception e) {
         log.error("未处理异常", e);
