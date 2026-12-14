@@ -2,7 +2,7 @@
 # 目的：开发库里不再出现平台内部/测试自建的广告，三条演示广告都能在两端对上。
 # 用法：scripts\reset-demo-data.cmd [-KeepLogs]
 [CmdletBinding()]
-param([switch]$KeepLogs)
+param([switch]$KeepLogs, [string]$MallBase = 'http://127.0.0.1:5173')
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -65,13 +65,13 @@ $mallToken = Login 'http://127.0.0.1:8080/api/mall/login' 'malladmin' `
 
 $ads = @(
     @{ title = '旗舰手机限时直降 800'; budget = 1000; bid = 12.5; billing = 'CPM'
-       creative = 'https://picsum.photos/seed/demo1/728/90'; landing = 'http://127.0.0.1:8080/product/1'
+       creative = 'https://picsum.photos/seed/demo1/728/90'; landing = $MallBase + '/product/1'
        target = '{"categoryIds":[1,4,5],"keywords":["手机","旗舰机"]}' },
     @{ title = '夏季连衣裙 5 折'; budget = 500; bid = 1.2; billing = 'CPC'
-       creative = 'https://picsum.photos/seed/demo2/300/250'; landing = 'http://127.0.0.1:8080/product/4'
+       creative = 'https://picsum.photos/seed/demo2/300/250'; landing = $MallBase + '/product/4'
        target = '{"categoryIds":[2,7],"keywords":["连衣裙","女装"]}' },
     @{ title = '秋季新品预告'; budget = 300; bid = 6.0; billing = 'CPM'
-       creative = 'https://picsum.photos/seed/demo3/640/360'; landing = 'http://127.0.0.1:8080/product/2'
+       creative = 'https://picsum.photos/seed/demo3/640/360'; landing = $MallBase + '/product/2'
        target = '{"categoryIds":[1,5],"keywords":["笔记本"]}' }
 )
 

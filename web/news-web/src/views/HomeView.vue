@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { newsList, type Article } from '../api/news'
 import { useAdSlot } from '../composables/useAdSlot'
+import { showPlaceholder } from '../composables/usePlaceholder'
 import { useAuth } from '../composables/useAuth'
 
 const { uid } = useAuth()
@@ -47,7 +48,7 @@ onMounted(async () => {
 <template>
   <el-row :gutter="20">
     <el-col :span="17">
-      <div v-if="banner.fallback.value" class="slot-fallback">广告位占位（未登录或平台暂不可达）</div>
+      <div v-if="showPlaceholder(banner.fallback.value, banner.ads.value)" class="slot-fallback">广告位占位（未登录或平台暂不可达）</div>
       <div
         v-for="ad in banner.ads.value"
         :key="ad.adId"

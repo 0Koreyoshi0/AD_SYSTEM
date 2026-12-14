@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { newsDetail, type Article } from '../api/news'
 import { useAdSlot } from '../composables/useAdSlot'
+import { showPlaceholder } from '../composables/usePlaceholder'
 
 const route = useRoute()
 const article = ref<Article | null>(null)
@@ -53,7 +54,7 @@ onMounted(async () => {
     <el-col :span="7">
       <el-card>
         <template #header>推广</template>
-        <div v-if="sidebar.fallback.value" class="slot-fallback">广告位占位</div>
+        <div v-if="showPlaceholder(sidebar.fallback.value, sidebar.ads.value)" class="slot-fallback">广告位占位</div>
         <div
           v-for="ad in sidebar.ads.value"
           :key="ad.adId"
