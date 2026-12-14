@@ -1,4 +1,4 @@
-﻿# End-to-end acceptance (SC-01 .. SC-10) against the four running services.
+﻿# End-to-end acceptance (SC-01 .. SC-15) against the four running services.
 # Prerequisite: scripts\init-db.cmd once, then scripts\start-all.cmd.
 # Usage: scripts\e2e.cmd
 $ErrorActionPreference = 'Stop'
@@ -108,11 +108,11 @@ $adBody = @{
     creativeUrl   = 'https://picsum.photos/seed/e2ead/300/250'
     landingUrl    = "$mall/product/$productId"
     billingType   = 'CPC'
-    bidPrice      = 10.00
+    bidPrice      = 50.00
     budgetTotal   = 100.00
     scheduleStart = $now.AddMinutes(-5).ToString('yyyy-MM-ddTHH:mm:ss')
     scheduleEnd   = $now.AddDays(7).ToString('yyyy-MM-ddTHH:mm:ss')
-    target        = @{ categoryIds = @(4); keywords = @('手机'); regions = @(); hours = @() }
+    target        = @{ categoryIds = @(4); keywords = @('手机', '旗舰机'); regions = @(); hours = @() }
 }
 $submit = Invoke-Json -Method 'POST' -Url "$mall/api/mall/ad" -Headers $merchantHeaders -Body $adBody
 Check 'ad.submit' ($submit.json.code -eq 0) ("code=$($submit.json.code) mallAdId=$($submit.json.data.id) platformAdId=$($submit.json.data.platformAdId) status=$($submit.json.data.status)")
@@ -221,10 +221,81 @@ $forged = Invoke-Json -Method 'GET' `
 }
 Check 'sign.forged' ($forged.status -eq 401 -and $forged.json.code -eq 40101) ("http=$($forged.status) code=$($forged.json.code) msg=$($forged.json.msg)")
 
+# ---------- SC-11 广告主自助配置投放位（v1.1） ----------
+Step 'SC-11' '广告主登录平台自助配置投放位置（不重审）'
+$advertiser = Login "$platform/api/auth/login" @{ username = 'advertiser1'; password = 'Admin@123' }
+$advertiserHeaders = @{ Authorization = "Bearer $($advertiser.token)" }
+$mine = Invoke-Json -Method 'GET' -Url "$platform/api/advertiser/ad/page?size=100" -Headers $advertiserHeaders
+Check 'advertiser.page' ($mine.json.code -eq 0) ("code=$($mine.json.code) total=$($mine.json.data.total)")
+$placement = Invoke-Json -Method 'PUT' -Url "$platform/api/advertiser/ad/$platformAdId/placement" `
+    -Headers $advertiserHeaders -Body @{ slotCodes = @('news_banner') }
+Check 'placement.save' ($placement.json.code -eq 0) ("code=$($placement.json.code) msg=$($placement.json.msg)")
+
+# ---------- SC-12 同站两个位被拒（v1.1 硬约束） ----------
+Step 'SC-12' '同一站点配两个广告位被拒（40002）'
+$conflict = Invoke-Json -Method 'PUT' -Url "$platform/api/advertiser/ad/$platformAdId/placement" `
+    -Headers $advertiserHeaders -Body @{ slotCodes = @('news_banner', 'news_sidebar') }
+Check 'placement.conflict' ($conflict.json.code -eq 40002) ("code=$($conflict.json.code) msg=$($conflict.json.msg)")
+
+# ---------- SC-13 投放范围是硬约束 ----------
+Step 'SC-13' '没配置本位的广告不出现在该位，配置后能投出去'
+function Get-ServeIds([string]$slotCode) {
+    $ts = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    $nonce = [guid]::NewGuid().ToString()
+    $sign = New-Sign 'news_secret_dev_change_me' 'news' '' $ts $nonce
+    $r = Invoke-Json -Method 'GET' `
+        -Url "$platform/openapi/ad/serve?slotCode=$slotCode&siteCode=news&uid=U100001" `
+        -Headers @{
+        'X-Site-Code' = 'news'; 'X-Uid' = ''; 'X-Ts' = "$ts"; 'X-Nonce' = $nonce; 'X-Sign' = $sign
+    }
+    $ids = @()
+    if ($r.json.data -and $r.json.data.ads) { $ids = @($r.json.data.ads | ForEach-Object { [int]$_.adId }) }
+    return [pscustomobject]@{ ids = $ids; fallback = $r.json.data.fallback; code = $r.json.code }
+}
+$onlyVideo = Invoke-Json -Method 'PUT' -Url "$platform/api/advertiser/ad/$platformAdId/placement" `
+    -Headers $advertiserHeaders -Body @{ slotCodes = @('video_preroll') }
+$newsServe = Get-ServeIds 'news_banner'
+Check 'placement.scope' ($onlyVideo.json.code -eq 0 -and -not ($newsServe.ids -contains $platformAdId)) `
+    ("placeCode=$($onlyVideo.json.code) news_banner_ids=$($newsServe.ids -join ',') fallback=$($newsServe.fallback)")
+$backNews = Invoke-Json -Method 'PUT' -Url "$platform/api/advertiser/ad/$platformAdId/placement" `
+    -Headers $advertiserHeaders -Body @{ slotCodes = @('news_banner') }
+$newsServe2 = Get-ServeIds 'news_banner'
+Check 'placement.back' ($backNews.json.code -eq 0 -and ($newsServe2.ids -contains $platformAdId)) `
+    ("placeCode=$($backNews.json.code) news_banner_ids=$($newsServe2.ids -join ',') fallback=$($newsServe2.fallback)")
+
+# ---------- SC-14 媒体启停广告位（v1.1） ----------
+Step 'SC-14' '媒体登录平台启停自己的广告位'
+$publisher = Login "$platform/api/auth/login" @{ username = 'publisher1'; password = 'Admin@123' }
+$publisherHeaders = @{ Authorization = "Bearer $($publisher.token)" }
+$slots = Invoke-Json -Method 'GET' -Url "$platform/api/publisher/slots" -Headers $publisherHeaders
+$slotCodes = @()
+if ($slots.json.data) { $slotCodes = @($slots.json.data | ForEach-Object { $_.slotCode }) }
+Check 'publisher.slots' ($slots.json.code -eq 0 -and ($slotCodes -contains 'news_banner') -and -not ($slotCodes -contains 'video_preroll')) `
+    ("code=$($slots.json.code) slots=$($slotCodes -join ',')")
+$close = Invoke-Json -Method 'PUT' -Url "$platform/api/publisher/slots/news_sidebar/status" `
+    -Headers $publisherHeaders -Body @{ status = 0 }
+$afterClose = Invoke-Json -Method 'GET' -Url "$platform/api/publisher/slots" -Headers $publisherHeaders
+$sidebarStatus = -1
+foreach ($s in @($afterClose.json.data)) { if ($s.slotCode -eq 'news_sidebar') { $sidebarStatus = [int]$s.status } }
+Check 'publisher.close' ($close.json.code -eq 0 -and $sidebarStatus -eq 0) ("closeCode=$($close.json.code) sidebarStatus=$sidebarStatus")
+$reopen = Invoke-Json -Method 'PUT' -Url "$platform/api/publisher/slots/news_sidebar/status" `
+    -Headers $publisherHeaders -Body @{ status = 1 }
+Check 'publisher.reopen' ($reopen.json.code -eq 0) ("code=$($reopen.json.code)")
+
+# ---------- SC-15 媒体数据与权限隔离 ----------
+Step 'SC-15' '媒体看到分位数据/结算单，且不能碰广告主接口'
+$pstat = Invoke-Json -Method 'GET' -Url "$platform/api/publisher/stat" -Headers $publisherHeaders
+Check 'publisher.stat' ($pstat.json.code -eq 0 -and $null -ne $pstat.json.data.unfilledRate) `
+    ("code=$($pstat.json.code) requests=$($pstat.json.data.requests) unfilledRate=$($pstat.json.data.unfilledRate)")
+$settle = Invoke-Json -Method 'GET' -Url "$platform/api/publisher/settlement" -Headers $publisherHeaders
+Check 'publisher.settlement' ($settle.json.code -eq 0) ("code=$($settle.json.code) total=$($settle.json.data.total)")
+$cross = Invoke-Json -Method 'GET' -Url "$platform/api/advertiser/ad/page" -Headers $publisherHeaders
+Check 'publisher.cross' ($cross.json.code -eq 40301) ("code=$($cross.json.code) msg=$($cross.json.msg)")
+
 Write-Host ''
 if ($script:failures -gt 0) {
     Write-Host ("E2E_FAILED failures={0}" -f $script:failures)
     exit 1
 }
-Write-Host 'E2E_PASSED (SC-01..SC-10)'
+Write-Host 'E2E_PASSED (SC-01..SC-15)'
 exit 0
