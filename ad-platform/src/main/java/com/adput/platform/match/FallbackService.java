@@ -2,19 +2,26 @@ package com.adput.platform.match;
 
 import com.adput.common.dto.AdServeItem;
 import com.adput.platform.ad.mapper.AdMapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.adput.platform.ad.model.Ad;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 兜底：定向完全没命中时，退化成「随便给几条在线广告」。
- * 媒体站宁可展示一条弱相关广告，也不该开天窗——所以接口仍返回 code=0。
+ * 兜底（v1.1 §九）：候选为空时在本位广告池里挑几条弱相关广告。
+ *
+ * <p>只在「仍在投放」的池子里挑：{@code status=ONLINE} ∧ 排期内 ∧ 预算未耗尽。
+ * 绝不把已结束/已耗尽的广告塞给媒体——那等于越权展示并产生不该有的曝光与扣费。</p>
+ *
+ * <p>池子也空时返回空列表，由媒体站渲染平台占位素材（不上报、不计费）。</p>
  */
 @Service
 public class FallbackService {
+
+    private static final int MAX_PICK = 10;
 
     private final AdMapper adMapper;
 
@@ -23,10 +30,15 @@ public class FallbackService {
     }
 
     public List<AdServeItem> pick(int limit) {
-        QueryWrapper<Ad> wrapper = new QueryWrapper<>();
-        wrapper.eq("status", "ONLINE").orderByDesc("bid_price").last("LIMIT " + Math.max(limit, 1));
-        List<Ad> ads = adMapper.selectList(wrapper);
+        List<Ad> ads = adMapper.selectOnlineCandidates(LocalDateTime.now());
+        if (ads.isEmpty()) {
+            return List.of();
+        }
+        int size = Math.min(Math.max(limit, 1), MAX_PICK);
         return ads.stream()
+                .sorted(Comparator.comparing(Ad::getBidPrice, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(Ad::getId))
+                .limit(size)
                 .map(ad -> new AdServeItem(ad.getId(), ad.getTitle(), ad.getCreativeUrl(), ad.getLandingUrl()))
                 .collect(Collectors.toList());
     }

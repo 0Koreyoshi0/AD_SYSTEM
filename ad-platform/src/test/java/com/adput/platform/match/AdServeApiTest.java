@@ -107,8 +107,12 @@ class AdServeApiTest {
                         .param("slotCode", "news_banner").param("hour", String.valueOf(otherHour)).param("topN", "50"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        List<Integer> missIds = JsonPath.read(miss, "$.data.ads[*].adId");
-        assertFalse(missIds.contains((int) adId), "时段不命中必须排除");
+        // v1.1：兜底会放宽人群匹配（可能在 ads 里返回它），所以只在「非兜底」时断言必须排除
+        boolean fallback = (Boolean) JsonPath.read(miss, "$.data.fallback");
+        if (!fallback) {
+            List<Integer> missIds = JsonPath.read(miss, "$.data.ads[*].adId");
+            assertFalse(missIds.contains((int) adId), "非兜底路径下时段不命中必须排除");
+        }
     }
 
     @Test
@@ -124,7 +128,7 @@ class AdServeApiTest {
     }
 
     @Test
-    void serve_全部错过排期_返回兜底且code0() throws Exception {
+    void serve_全部错过排期_返回fallback且ads为空() throws Exception {
         List<Ad> actives = adMapper.selectList(
                 new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<Ad>().eq("status", "ONLINE"));
         List<Long> originalEnds = new java.util.ArrayList<>();
@@ -144,7 +148,8 @@ class AdServeApiTest {
             assertEquals(0, ((Number) JsonPath.read(json, "$.code")).intValue());
             assertTrue((Boolean) JsonPath.read(json, "$.data.fallback"), "应走兜底");
             List<Integer> ids = JsonPath.read(json, "$.data.ads[*].adId");
-            assertFalse(ids.isEmpty(), "兜底也要给出广告，不能开天窗");
+            assertTrue(ids.isEmpty(), "v1.1：池子里没有在投广告时 ads 为空，由媒体站渲染占位素材，"
+                    + "不得把过期广告塞进来（会越权展示并误扣费），实际 " + ids);
         } finally {
             for (int i = 0; i < originalEnds.size(); i++) {
                 Ad patch = new Ad();
