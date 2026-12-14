@@ -53,6 +53,7 @@ $files = @(
     '04-ad_video.sql',
     '05-v1.1.sql',
       '06-ad-ref-audit.sql',
+      '07-ad-slot-assignment.sql',
     '90-seed.sql'
 )
 
