@@ -223,6 +223,39 @@ class MallAdFlowTest {
                 .andExpect(jsonPath("$.code").value(40301));
     }
 
+    @Test
+    void 列表_平台查无此广告_标记详情不可用() throws Exception {
+        String token = login("malladmin");
+        String json = mockMvc.perform(post("/api/mall/ad").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(adBody()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        long platformAdId = ((Number) JsonPath.read(json, "$.data.platformAdId")).longValue();
+        // 平台列表里没有这条广告（历史引用/测试残留），详情只能为空
+        PAGE_BODY.set(pageOf(platformAdId + 999_999L, "ONLINE", null, null));
+
+        mockMvc.perform(get("/api/mall/ad").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].platformAdId").value(platformAdId))
+                .andExpect(jsonPath("$.data[0].detailAvailable").value(false))
+                .andExpect(jsonPath("$.data[0].stale").value(false));
+    }
+
+    @Test
+    void 列表_平台可达_详情可用() throws Exception {
+        String token = login("malladmin");
+        String json = mockMvc.perform(post("/api/mall/ad").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(adBody()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        long platformAdId = ((Number) JsonPath.read(json, "$.data.platformAdId")).longValue();
+        PAGE_BODY.set(pageOf(platformAdId, "ONLINE", null, null));
+
+        mockMvc.perform(get("/api/mall/ad").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].detailAvailable").value(true));
+    }
+
     /** 拼一个平台 /openapi/ad/page 的返回体。 */
     private static String pageOf(long platformAdId, String status, String rejectReason, String auditAt) {
         StringBuilder record = new StringBuilder("{\"id\":").append(platformAdId)

@@ -116,7 +116,7 @@ public class MallAdService {
 
     private MallAdView toView(AdRef ref, boolean stale, PlatformAdClient.PageViewItem detail) {
         return new MallAdView(ref.getId(), ref.getPlatformAdId(), ref.getTitle(), ref.getStatus(),
-                ref.getRejectReason(), ref.getAuditAt(), ref.getSyncedAt(), stale,
+                ref.getRejectReason(), ref.getAuditAt(), ref.getSyncedAt(), stale, detail != null,
                 detail == null ? null : detail.creativeType(),
                 detail == null ? null : detail.creativeUrl(),
                 detail == null ? null : detail.landingUrl(),
@@ -170,10 +170,16 @@ public class MallAdService {
         }
     }
 
-    /** 商家看到的广告视图：审核结果 + 投放参数（后者仅供重投表单回填，来自平台不落库）。 */
+    /**
+     * 商家看到的广告视图：审核结果 + 投放参数（后者仅供重投表单回填，来自平台不落库）。
+     *
+     * <p>detailAvailable=false 表示平台列表里查不到这条广告（多为测试或历史残留的引用），
+     * 此时投放参数为 null，前端必须禁用重投并说明原因，而不是笼统提示「稍后刷新」。</p>
+     */
     public record MallAdView(long id, long platformAdId, String title, String status,
                              String rejectReason, LocalDateTime auditAt, LocalDateTime syncedAt,
-                             boolean stale, String creativeType, String creativeUrl, String landingUrl,
+                             boolean stale, boolean detailAvailable, String creativeType,
+                             String creativeUrl, String landingUrl,
                              String billingType, BigDecimal bidPrice, BigDecimal budgetTotal,
                              BigDecimal budgetRemaining, LocalDateTime scheduleStart,
                              LocalDateTime scheduleEnd, String targetJson) {
