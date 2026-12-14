@@ -27,6 +27,9 @@ public class Ad {
     private LocalDateTime scheduleStart;
     private LocalDateTime scheduleEnd;
     private String targetJson;
+    private String slotCodes;
+    private LocalDateTime placementAt;
+    private Long placementBy;
     private String status;
     private String rejectReason;
     private Long auditBy;
@@ -67,6 +70,12 @@ public class Ad {
     public void setScheduleEnd(LocalDateTime scheduleEnd) { this.scheduleEnd = scheduleEnd; }
     public String getTargetJson() { return targetJson; }
     public void setTargetJson(String targetJson) { this.targetJson = targetJson; }
+    public String getSlotCodes() { return slotCodes; }
+    public void setSlotCodes(String slotCodes) { this.slotCodes = slotCodes; }
+    public LocalDateTime getPlacementAt() { return placementAt; }
+    public void setPlacementAt(LocalDateTime placementAt) { this.placementAt = placementAt; }
+    public Long getPlacementBy() { return placementBy; }
+    public void setPlacementBy(Long placementBy) { this.placementBy = placementBy; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public String getRejectReason() { return rejectReason; }

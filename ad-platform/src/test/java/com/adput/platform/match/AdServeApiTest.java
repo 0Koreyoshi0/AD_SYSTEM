@@ -2,7 +2,9 @@ package com.adput.platform.match;
 
 import com.adput.common.sign.SignUtil;
 import com.adput.platform.ad.mapper.AdMapper;
+import com.adput.platform.ad.mapper.AdSlotMapper;
 import com.adput.platform.ad.model.Ad;
+import com.adput.platform.ad.model.AdSlot;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -38,6 +40,16 @@ class AdServeApiTest {
     @Autowired
     private AdMapper adMapper;
 
+    @Autowired
+    private AdSlotMapper adSlotMapper;
+
+    /** 用例自建的广告用完即删，避免污染后续用例的候选池。 */
+    @org.junit.jupiter.api.AfterEach
+    void cleanUpTestAds() {
+        adMapper.delete(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<Ad>()
+                .likeRight("title", "serve测试"));
+    }
+
     private MockHttpServletRequestBuilder signed(MockHttpServletRequestBuilder builder) {
         long ts = System.currentTimeMillis();
         String nonce = UUID.randomUUID().toString();
@@ -48,27 +60,98 @@ class AdServeApiTest {
     }
 
     private long createOnlineAd(String regions, String hours) {
+        return createAd("{\"categoryIds\":[6],\"keywords\":[\"手机\"],\"regions\":" + regions
+                + ",\"hours\":" + hours + "}", "news_banner");
+    }
+
+    private long createAd(String targetJson) {
+        return createAd(targetJson, "news_banner");
+    }
+
+    private long createAd(String targetJson, String slotCode) {
         Ad ad = new Ad();
         ad.setMemberId(2L);
         ad.setAdvertiserId(2L);
-        ad.setTitle("投放测试" + System.nanoTime());
+        ad.setTitle("serve测试" + System.nanoTime());
         ad.setCreativeType("IMAGE");
         ad.setCreativeUrl("https://picsum.photos/seed/serve/300/250");
         ad.setLandingUrl("http://127.0.0.1:8080/product/1");
         ad.setBillingType("CPM");
-        ad.setBidPrice(new BigDecimal("9.99"));
+        ad.setBidPrice(new BigDecimal("99999.99"));
         ad.setBudgetTotal(new BigDecimal("500.00"));
         ad.setBudgetRemaining(new BigDecimal("500.00"));
         ad.setScheduleStart(LocalDateTime.now().minusHours(1));
         ad.setScheduleEnd(LocalDateTime.now().plusDays(1));
-        ad.setTargetJson("{\"categoryIds\":[6],\"keywords\":[\"手机\"],\"regions\":" + regions
-                + ",\"hours\":" + hours + "}");
+        ad.setTargetJson(targetJson);
+        ad.setSlotCodes("[\"" + slotCode + "\"]");
         ad.setStatus("ONLINE");
         ad.setImpressions(10L);
         ad.setClicks(1L);
         ad.setVersion(0);
         adMapper.insert(ad);
         return ad.getId();
+    }
+
+    @Test
+    void serve_相关性低于门槛_不参投且走兜底() throws Exception {
+        AdSlot slot = new AdSlot();
+        slot.setMediaSiteId(2L);
+        slot.setSlotCode("minmatch_" + System.nanoTime());
+        slot.setSlotName("门槛测试位");
+        slot.setPageType("home");
+        slot.setForm("BANNER");
+        slot.setBillingDefault("CPM");
+        slot.setCapacity(5);
+        slot.setFloorPrice(BigDecimal.ZERO);
+        slot.setStatus(1);
+        adSlotMapper.insert(slot);
+        // 定向到「类目 999 + 无关键词」：任何真实用户都命中不了 → 相关性 0.1 < 门槛 0.3
+        long irrelevant = createAd("{\"categoryIds\":[999],\"keywords\":[],\"regions\":[],\"hours\":[]}",
+                slot.getSlotCode());
+        try {
+            String json = mockMvc.perform(signed(get("/openapi/ad/serve"))
+                            .param("slotCode", slot.getSlotCode()).param("uid", "U100001").param("topN", "50"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            List<Integer> ids = JsonPath.read(json, "$.data.ads[*].adId");
+            assertTrue((Boolean) JsonPath.read(json, "$.data.fallback"),
+                    "唯一候选相关性不达标 → 不得进排序，直接走兜底，实际 " + json);
+            assertTrue(ids.stream().allMatch(id -> id == (int) irrelevant),
+                    "兜底只能从「配置了本位」的广告里挑，实际 " + ids);
+        } finally {
+            adMapper.deleteById(irrelevant);
+            adSlotMapper.deleteById(slot.getId());
+        }
+    }
+
+    @Test
+    void serve_相关性达到门槛_参投() throws Exception {
+        AdSlot slot = new AdSlot();
+        slot.setMediaSiteId(2L);
+        slot.setSlotCode("minmatch_ok_" + System.nanoTime());
+        slot.setSlotName("门槛测试位");
+        slot.setPageType("home");
+        slot.setForm("BANNER");
+        slot.setBillingDefault("CPM");
+        slot.setCapacity(5);
+        slot.setFloorPrice(BigDecimal.ZERO);
+        slot.setStatus(1);
+        adSlotMapper.insert(slot);
+        // 无定向广告：match 固定 0.3，刚好达到门槛
+        long candidate = createAd("{\"categoryIds\":[],\"keywords\":[],\"regions\":[],\"hours\":[]}",
+                slot.getSlotCode());
+        try {
+            String json = mockMvc.perform(signed(get("/openapi/ad/serve"))
+                            .param("slotCode", slot.getSlotCode()).param("uid", "U100001"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            List<Integer> ids = JsonPath.read(json, "$.data.ads[*].adId");
+            assertFalse((Boolean) JsonPath.read(json, "$.data.fallback"), "达到门槛不应走兜底");
+            assertTrue(ids.contains((int) candidate), "达到门槛的广告应被投放，实际 " + ids);
+        } finally {
+            adMapper.deleteById(candidate);
+            adSlotMapper.deleteById(slot.getId());
+        }
     }
 
     @Test
@@ -86,8 +169,12 @@ class AdServeApiTest {
                         .param("slotCode", "news_banner").param("region", "北京").param("topN", "50"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        List<Integer> missIds = JsonPath.read(miss, "$.data.ads[*].adId");
-        assertFalse(missIds.contains((int) tianjinAd), "地域不命中必须排除");
+        // v1.1：兜底会放宽人群匹配（本位合格池照常投放），所以只在「非兜底」时断言必须排除
+        boolean missFallback = (Boolean) JsonPath.read(miss, "$.data.fallback");
+        if (!missFallback) {
+            List<Integer> missIds = JsonPath.read(miss, "$.data.ads[*].adId");
+            assertFalse(missIds.contains((int) tianjinAd), "非兜底路径下地域不命中必须排除");
+        }
     }
 
     @Test
@@ -164,5 +251,75 @@ class AdServeApiTest {
     void serve_无签名_返回40101() throws Exception {
         mockMvc.perform(get("/openapi/ad/serve").param("slotCode", "news_banner"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void serve_广告位未注册_返回40401() throws Exception {
+        mockMvc.perform(signed(get("/openapi/ad/serve")).param("slotCode", "no_such_slot_code"))
+                .andExpect(status().isNotFound())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.code").value(40401));
+    }
+
+    @Test
+    void serve_位capacity为1_最多返回1条() throws Exception {
+        createOnlineAd("[]", "[]");
+        createOnlineAd("[]", "[]");
+        String json = mockMvc.perform(signed(get("/openapi/ad/serve"))
+                        .param("slotCode", "news_banner").param("topN", "10"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        List<Integer> ids = JsonPath.read(json, "$.data.ads[*].adId");
+        assertTrue(ids.size() <= 1, "capacity=1 的位每次最多 1 条，实际 " + ids.size());
+    }
+
+    @Test
+    void serve_位capacity为3_最多返回3条() throws Exception {
+        AdSlot slot = adSlotMapper.selectBySlotCode("news_banner");
+        int original = slot.getCapacity() == null ? 1 : slot.getCapacity();
+        AdSlot patch = new AdSlot();
+        patch.setId(slot.getId());
+        patch.setCapacity(3);
+        adSlotMapper.updateById(patch);
+        try {
+            createOnlineAd("[]", "[]");
+            createOnlineAd("[]", "[]");
+            createOnlineAd("[]", "[]");
+            String json = mockMvc.perform(signed(get("/openapi/ad/serve"))
+                            .param("slotCode", "news_banner").param("topN", "10"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            List<Integer> ids = JsonPath.read(json, "$.data.ads[*].adId");
+            assertTrue(ids.size() <= 3, "capacity=3 的位每次最多 3 条，实际 " + ids.size());
+            assertTrue(ids.size() >= 2, "候选足够时应尽量占满容量，实际 " + ids.size());
+        } finally {
+            AdSlot restore = new AdSlot();
+            restore.setId(slot.getId());
+            restore.setCapacity(original);
+            adSlotMapper.updateById(restore);
+        }
+    }
+
+    @Test
+    void serve_广告位已关闭_返回fallback且不发广告() throws Exception {
+        AdSlot slot = adSlotMapper.selectBySlotCode("news_banner");
+        AdSlot closed = new AdSlot();
+        closed.setId(slot.getId());
+        closed.setStatus(0);
+        adSlotMapper.updateById(closed);
+        try {
+            createOnlineAd("[]", "[]");
+            String json = mockMvc.perform(signed(get("/openapi/ad/serve")).param("slotCode", "news_banner"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertTrue((Boolean) JsonPath.read(json, "$.data.fallback"), "关闭的位应走占位/兜底");
+            List<Integer> ids = JsonPath.read(json, "$.data.ads[*].adId");
+            assertTrue(ids.isEmpty(), "关闭的位不得返回任何广告，实际 " + ids);
+        } finally {
+            AdSlot open = new AdSlot();
+            open.setId(slot.getId());
+            open.setStatus(1);
+            adSlotMapper.updateById(open);
+        }
     }
 }

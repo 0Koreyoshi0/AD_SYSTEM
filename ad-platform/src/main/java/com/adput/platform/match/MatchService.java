@@ -59,6 +59,11 @@ public final class MatchService {
         return new ScoredAd(candidate.adId(), round(score), reasons);
     }
 
+    /** 相关性（0~1）：v1.1 作为参投门槛，也用于向广告主解释「为什么没投出去」。 */
+    public static double relevance(AdCandidate candidate, List<InterestTag> tags) {
+        return matchScore(candidate, tags == null ? List.of() : tags, new ArrayList<>());
+    }
+
     static double matchScore(AdCandidate candidate, List<InterestTag> tags, List<String> reasons) {
         if (candidate.target() == null || candidate.target().isEmpty()) {
             reasons.add("NO_TARGET");

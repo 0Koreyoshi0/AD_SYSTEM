@@ -52,7 +52,8 @@ CREATE TABLE IF NOT EXISTS ad_slot (
   width           INT                    DEFAULT NULL,
   height          INT                    DEFAULT NULL,
   billing_default VARCHAR(8)    NOT NULL DEFAULT 'CPM',
-  floor_price     DECIMAL(12,4) NOT NULL DEFAULT 0,
+  capacity        TINYINT       NOT NULL DEFAULT 1 COMMENT '单次请求最多展示条数（v1.1）',
+  floor_price     DECIMAL(12,4) NOT NULL DEFAULT 0 COMMENT 'v1.1 暂不启用（媒体只有启停权）',
   status          TINYINT       NOT NULL DEFAULT 1,
   created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uk_slot_code (slot_code),
@@ -76,6 +77,9 @@ CREATE TABLE IF NOT EXISTS advertiser_ad (
   schedule_start   DATETIME      NOT NULL,
   schedule_end     DATETIME      NOT NULL,
   target_json      JSON                   DEFAULT NULL COMMENT '{categoryIds,keywords,regions,hours}',
+  slot_codes       JSON                   DEFAULT NULL COMMENT '投放位置：广告位白名单，每站至多 1 位（v1.1）',
+  placement_at     DATETIME               DEFAULT NULL COMMENT '投放应答规则最近一次变更时间（v1.1）',
+  placement_by     BIGINT                 DEFAULT NULL COMMENT '最近一次变更的操作账号（v1.1）',
   status           VARCHAR(16)   NOT NULL DEFAULT 'DRAFT'
                    COMMENT 'DRAFT/AUDITING/REJECTED/ONLINE/OFFLINE/EXHAUSTED/EXPIRED',
   reject_reason    VARCHAR(512)           DEFAULT NULL,
@@ -87,7 +91,8 @@ CREATE TABLE IF NOT EXISTS advertiser_ad (
   created_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   KEY idx_status_schedule (status, schedule_start, schedule_end),
-  KEY idx_member (member_id)
+  KEY idx_member (member_id),
+  KEY idx_advertiser (advertiser_id, status)
 ) COMMENT '广告';
 
 -- 审核日志
@@ -149,6 +154,10 @@ CREATE TABLE IF NOT EXISTS ad_request_log (
   uid           VARCHAR(32)          DEFAULT NULL,
   candidate_cnt INT                  DEFAULT 0,
   returned_ids  VARCHAR(255)         DEFAULT NULL,
+  invited_cnt   INT                  DEFAULT 0 COMMENT '被邀请参投的候选数（v1.1）',
+  decided_cnt   INT                  DEFAULT 0 COMMENT '应答「投」的条数（v1.1）',
+  returned_cnt  INT                  DEFAULT 0 COMMENT '最终返回条数，0 表示未填充（v1.1）',
+  reject_reason VARCHAR(255)         DEFAULT NULL COMMENT '未填充原因（v1.1）',
   cost_ms       INT                  DEFAULT 0,
   created_at    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uk_request (request_id),

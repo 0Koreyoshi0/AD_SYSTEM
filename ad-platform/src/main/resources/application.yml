@@ -30,6 +30,8 @@ adput:
     site-code: platform
     member-code: M_PLATFORM_001
     ticket-ttl-seconds: 1800
+    # v1.1：相关性门槛，低于该值的广告不参投（0.3 = 「无定向」的基线分）
+    min-match: ${ADPUT_MIN_MATCH:0.3}
   jwt:
     secret: ${JWT_SECRET:platform_jwt_secret_dev_change_me_0123456789}
     ttl-millis: 28800000

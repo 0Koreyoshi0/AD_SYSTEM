@@ -29,13 +29,15 @@ public class FallbackService {
         this.adMapper = adMapper;
     }
 
-    public List<AdServeItem> pick(int limit) {
+    public List<AdServeItem> pick(String slotCode, int limit) {
         List<Ad> ads = adMapper.selectOnlineCandidates(LocalDateTime.now());
         if (ads.isEmpty()) {
             return List.of();
         }
         int size = Math.min(Math.max(limit, 1), MAX_PICK);
         return ads.stream()
+                // 投放范围是硬约束：没配本位的广告，兜底也不能出现（§九 第 1 条）
+                .filter(ad -> RecallService.placementMatches(ad, slotCode))
                 .sorted(Comparator.comparing(Ad::getBidPrice, Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing(Ad::getId))
                 .limit(size)

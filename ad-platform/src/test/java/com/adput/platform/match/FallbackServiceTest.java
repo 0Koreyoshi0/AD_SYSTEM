@@ -46,6 +46,7 @@ class FallbackServiceTest {
         ad.setScheduleStart(start);
         ad.setScheduleEnd(end);
         ad.setTargetJson("{\"categoryIds\":[],\"keywords\":[],\"regions\":[],\"hours\":[]}");
+        ad.setSlotCodes("[\"news_banner\"]");
         ad.setStatus(status);
         ad.setImpressions(0L);
         ad.setClicks(0L);
@@ -65,7 +66,7 @@ class FallbackServiceTest {
         Ad expired = newAd("ONLINE", new BigDecimal("999.00"), new BigDecimal("500.00"),
                 LocalDateTime.now().minusDays(10), LocalDateTime.now().minusDays(9));
         try {
-            List<AdServeItem> items = fallbackService.pick(200);
+            List<AdServeItem> items = fallbackService.pick("news_banner", 200);
             assertFalse(items.stream().anyMatch(i -> i.adId() == expired.getId()),
                     "排期已结束的广告不能出现在兜底里");
         } finally {
@@ -78,7 +79,7 @@ class FallbackServiceTest {
         Ad exhausted = newAd("ONLINE", new BigDecimal("888.00"), BigDecimal.ZERO,
                 LocalDateTime.now().minusHours(1), LocalDateTime.now().plusDays(1));
         try {
-            List<AdServeItem> items = fallbackService.pick(200);
+            List<AdServeItem> items = fallbackService.pick("news_banner", 200);
             assertFalse(items.stream().anyMatch(i -> i.adId() == exhausted.getId()),
                     "预算耗尽的广告不能出现在兜底里");
         } finally {
@@ -88,17 +89,40 @@ class FallbackServiceTest {
 
     @Test
     void pick_按出价倒序_取前N条() {
+        // 用独立位数隔离，避免库里其它用例的广告影响排序断言
+        String slot = "fallback_order_" + System.nanoTime();
         Ad low = newAd("ONLINE", new BigDecimal("0.11"), new BigDecimal("500.00"),
                 LocalDateTime.now().minusHours(1), LocalDateTime.now().plusDays(1));
         Ad high = newAd("ONLINE", new BigDecimal("777.00"), new BigDecimal("500.00"),
                 LocalDateTime.now().minusHours(1), LocalDateTime.now().plusDays(1));
+        for (Ad ad : List.of(low, high)) {
+            adMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Ad>()
+                    .set("slot_codes", "[\"" + slot + "\"]").eq("id", ad.getId()));
+        }
         try {
-            List<AdServeItem> items = fallbackService.pick(1);
+            List<AdServeItem> items = fallbackService.pick(slot, 1);
             assertEquals(1, items.size(), "limit=1 时只返回 1 条");
             assertEquals(high.getId(), items.get(0).adId(), "兜底按出价倒序，出价最高者优先");
         } finally {
             deleteQuietly(low);
             deleteQuietly(high);
+        }
+    }
+
+    @Test
+    void pick_没配置本位的广告_不返回() {
+        Ad unplaced = newAd("ONLINE", new BigDecimal("999.00"), new BigDecimal("500.00"),
+                LocalDateTime.now().minusHours(1), LocalDateTime.now().plusDays(1));
+        Ad patch = new Ad();
+        patch.setId(unplaced.getId());
+        adMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Ad>()
+                .set("slot_codes", null).eq("id", unplaced.getId()));
+        try {
+            List<AdServeItem> items = fallbackService.pick("news_banner", 200);
+            assertFalse(items.stream().anyMatch(i -> i.adId() == unplaced.getId()),
+                    "§九第 1 条：没配本位的广告，兜底也不能返回（否则越权投放）");
+        } finally {
+            deleteQuietly(unplaced);
         }
     }
 
@@ -114,7 +138,7 @@ class FallbackServiceTest {
             adMapper.updateById(patch);
         }
         try {
-            List<AdServeItem> items = fallbackService.pick(3);
+            List<AdServeItem> items = fallbackService.pick("news_banner", 3);
             assertTrue(items.isEmpty(), "没有在投广告时兜底返回空，由媒体站渲染占位素材");
         } finally {
             int i = 0;

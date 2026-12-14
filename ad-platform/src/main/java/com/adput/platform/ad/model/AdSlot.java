@@ -21,6 +21,7 @@ public class AdSlot {
     private Integer width;
     private Integer height;
     private String billingDefault;
+    private Integer capacity;
     private BigDecimal floorPrice;
     private Integer status;
     private LocalDateTime createdAt;
@@ -43,6 +44,8 @@ public class AdSlot {
     public void setHeight(Integer height) { this.height = height; }
     public String getBillingDefault() { return billingDefault; }
     public void setBillingDefault(String billingDefault) { this.billingDefault = billingDefault; }
+    public Integer getCapacity() { return capacity; }
+    public void setCapacity(Integer capacity) { this.capacity = capacity; }
     public BigDecimal getFloorPrice() { return floorPrice; }
     public void setFloorPrice(BigDecimal floorPrice) { this.floorPrice = floorPrice; }
     public Integer getStatus() { return status; }

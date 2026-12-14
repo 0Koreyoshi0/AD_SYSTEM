@@ -17,6 +17,10 @@ public class AdRequestLog {
     private String uid;
     private Integer candidateCnt;
     private String returnedIds;
+    private Integer invitedCnt;
+    private Integer decidedCnt;
+    private Integer returnedCnt;
+    private String rejectReason;
     private Integer costMs;
     private LocalDateTime createdAt;
 
@@ -32,6 +36,14 @@ public class AdRequestLog {
     public void setCandidateCnt(Integer candidateCnt) { this.candidateCnt = candidateCnt; }
     public String getReturnedIds() { return returnedIds; }
     public void setReturnedIds(String returnedIds) { this.returnedIds = returnedIds; }
+    public Integer getInvitedCnt() { return invitedCnt; }
+    public void setInvitedCnt(Integer invitedCnt) { this.invitedCnt = invitedCnt; }
+    public Integer getDecidedCnt() { return decidedCnt; }
+    public void setDecidedCnt(Integer decidedCnt) { this.decidedCnt = decidedCnt; }
+    public Integer getReturnedCnt() { return returnedCnt; }
+    public void setReturnedCnt(Integer returnedCnt) { this.returnedCnt = returnedCnt; }
+    public String getRejectReason() { return rejectReason; }
+    public void setRejectReason(String rejectReason) { this.rejectReason = rejectReason; }
     public Integer getCostMs() { return costMs; }
     public void setCostMs(Integer costMs) { this.costMs = costMs; }
     public LocalDateTime getCreatedAt() { return createdAt; }
