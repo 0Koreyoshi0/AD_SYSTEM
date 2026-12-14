@@ -47,22 +47,33 @@ class InterestFlowTest extends AdDbTestSupport {
     }
 
     private String browseBody(String uid, String categoryName, String keywords, int staySeconds) {
+        return browseBody(uid, "6", categoryName, keywords, staySeconds);
+    }
+
+    private String browseBody(String uid, String categoryId, String categoryName, String keywords, int staySeconds) {
         return "{\"siteCode\":\"mall\",\"uid\":\"" + uid + "\",\"itemId\":\"1\",\"itemName\":\"手机\","
-                + "\"categoryId\":\"6\",\"categoryName\":\"" + categoryName + "\",\"keywords\":\"" + keywords + "\","
-                + "\"staySeconds\":" + staySeconds + ",\"eventTime\":null}";
+                + "\"categoryId\":\"" + categoryId + "\",\"categoryName\":\"" + categoryName + "\","
+                + "\"keywords\":\"" + keywords + "\",\"staySeconds\":" + staySeconds + ",\"eventTime\":null}";
     }
 
     /** 只比较类目标签：关键词标签的权重可能更高，拿 tags[0] 会误判。 */
     private static Number maxCategoryWeight(String json) {
-        java.util.List<Number> weights = JsonPath.read(json, "$.data.tags[?(@.tagType=='CATEGORY' && @.tagValue=='6')].weight");
+        return maxCategoryWeight(json, "6");
+    }
+
+    private static Number maxCategoryWeight(String json, String categoryId) {
+        java.util.List<Number> weights =
+                JsonPath.read(json, "$.data.tags[?(@.tagType=='CATEGORY' && @.tagValue=='" + categoryId + "')].weight");
         return weights.stream().mapToDouble(Number::doubleValue).max().orElse(0d);
     }
 
     @Test
     void browse_同一商品两次_权重递增且不超过100() throws Exception {
+        // 独占类目 ID：库里残留的种子/历史权重会把第一次就顶到 100，递增断言失效
+        String categoryId = String.valueOf(800000L + System.nanoTime() % 90000L);
         mockMvc.perform(signed(post("/openapi/behavior/browse"), MALL_SITE, MALL_SECRET, UID)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(browseBody(UID, "数码", "手机,耳机", 45)))
+                        .content(browseBody(UID, categoryId, "数码", "手机,耳机", 45)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.profileUpdated").value(true));
@@ -70,17 +81,17 @@ class InterestFlowTest extends AdDbTestSupport {
         String first = mockMvc.perform(signed(get("/openapi/interest/" + UID), MALL_SITE, MALL_SECRET, UID))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        Number weightAfterFirst = maxCategoryWeight(first);
+        Number weightAfterFirst = maxCategoryWeight(first, categoryId);
 
         mockMvc.perform(signed(post("/openapi/behavior/browse"), MALL_SITE, MALL_SECRET, UID)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(browseBody(UID, "数码", "手机,耳机", 45)))
+                        .content(browseBody(UID, categoryId, "数码", "手机,耳机", 45)))
                 .andExpect(status().isOk());
 
         String second = mockMvc.perform(signed(get("/openapi/interest/" + UID), MALL_SITE, MALL_SECRET, UID))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        Number weightAfterSecond = maxCategoryWeight(second);
+        Number weightAfterSecond = maxCategoryWeight(second, categoryId);
 
         assertTrue(weightAfterSecond.doubleValue() > weightAfterFirst.doubleValue(),
                 "第二次行为应提升权重：" + weightAfterFirst + " → " + weightAfterSecond);
@@ -119,5 +130,29 @@ class InterestFlowTest extends AdDbTestSupport {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(browseBody(UID, "数码", "手机", 10)))
                 .andExpect(status().isUnauthorized());
+    }
+
+    /**
+     * 一次有效浏览（停留 ≥30s）的类目权重必须能越过 min-match=0.3：
+     * match = max(类目权重/100, 关键词权重/100 × 0.8)，故类目权重需 ≥30。
+     * 回归点：行为累加系数曾为 1.0（长停留 1.5），与 0.3 门槛差一个数量级以上，
+     * 导致"浏览了某类商品，媒体站仍只出无关广告"，个性化在排序里永远翻不了盘。
+     */
+    @Test
+    void browse_停留45秒一次_类目权重达到匹配门槛30() throws Exception {
+        // 独占类目 ID：避免库里历史行为/种子权重把这门用例喂成「假通过」
+        String categoryId = String.valueOf(900000L + System.nanoTime() % 90000L);
+        mockMvc.perform(signed(post("/openapi/behavior/browse"), MALL_SITE, MALL_SECRET, UID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(browseBody(UID, categoryId, "家纺", "纯棉,四件套", 45)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+
+        String json = mockMvc.perform(signed(get("/openapi/interest/" + UID), MALL_SITE, MALL_SECRET, UID))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        Number weight = maxCategoryWeight(json, categoryId);
+        assertTrue(weight.doubleValue() >= 30d,
+                "一次长停留浏览后类目权重应 ≥30（对应匹配门槛 0.3），实际 " + weight);
     }
 }

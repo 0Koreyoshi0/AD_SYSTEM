@@ -109,6 +109,8 @@ class AdServeApiTest extends AdDbTestSupport {
         slot.setFloorPrice(BigDecimal.ZERO);
         slot.setStatus(1);
         adSlotMapper.insert(slot);
+        // 演示库里还有「默认任意位」的在线广告，会让「唯一候选」不成立：先把它们临时下线
+        List<Ad> others = offlineOtherAds();
         // 定向到「类目 999 + 无关键词」：任何真实用户都命中不了 → 相关性 0.1 < 门槛 0.3
         long irrelevant = createAd("{\"categoryIds\":[999],\"keywords\":[],\"regions\":[],\"hours\":[]}",
                 slot.getSlotCode());
@@ -123,6 +125,7 @@ class AdServeApiTest extends AdDbTestSupport {
             assertTrue(ids.stream().allMatch(id -> id == (int) irrelevant),
                     "兜底只能从「配置了本位」的广告里挑，实际 " + ids);
         } finally {
+            restoreAds(others);
             adMapper.deleteById(irrelevant);
             adSlotMapper.deleteById(slot.getId());
         }
@@ -329,6 +332,30 @@ class AdServeApiTest extends AdDbTestSupport {
             open.setId(slot.getId());
             open.setStatus(1);
             adSlotMapper.updateById(open);
+        }
+    }
+
+    /** 临时把库里其它在线广告下线，返回快照用于恢复（隔离演示数据对「唯一候选」用例的干扰）。 */
+    private List<Ad> offlineOtherAds() {
+        List<Ad> others = new java.util.ArrayList<>();
+        for (Ad ad : adMapper.selectList(null)) {
+            if (!"OFFLINE".equals(ad.getStatus())) {
+                others.add(ad);
+                Ad patch = new Ad();
+                patch.setId(ad.getId());
+                patch.setStatus("OFFLINE");
+                adMapper.updateById(patch);
+            }
+        }
+        return others;
+    }
+
+    private void restoreAds(List<Ad> ads) {
+        for (Ad ad : ads) {
+            Ad patch = new Ad();
+            patch.setId(ad.getId());
+            patch.setStatus(ad.getStatus());
+            adMapper.updateById(patch);
         }
     }
 }
