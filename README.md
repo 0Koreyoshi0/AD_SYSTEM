@@ -200,8 +200,14 @@ scripts\start-all.cmd        # 起 4 个服务（platform 先），等到 8080~8
 scripts\e2e.cmd              # SC-01~SC-15 端到端业务闭环，全绿输出 E2E_PASSED
 scripts\check-isolation.cmd  # NFR-07 站点隔离静态自检
 scripts\bench.cmd            # NFR-01 投放接口冒烟（200 请求）
+scripts\check-cloud.cmd      # 已部署环境冒烟：默认打 http://43.142.11.3:8002
+scripts\deploy-prepare.cmd   # 发版前生成「本期填写块」（jar 指纹/前端产物/迁移脚本）
 scripts\stop-all.cmd         # 停服
 ```
+
+`check-cloud.cmd` 会依次验：四个角色登录（带 `Origin`，顺便验跨域白名单）、广告主广告位目录与分站数据、
+媒体只能看到自己站点的位、跨角色一律 40301、管理端分页，全绿输出 `CLOUD_CHECK_PASSED`；
+需要换环境时加 `-Base http://<host>:<port>`。
 
 实测（2026-12-14，v1.1 收尾）：后端 `Tests run: 204`（14/27/124/20/19）、前端 `47 passed`、
 `E2E_PASSED (SC-01..SC-15)`（连续两次实跑）、`ISOLATION_CHECK_PASSED`、
