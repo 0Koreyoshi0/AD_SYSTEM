@@ -53,16 +53,58 @@ describe('usePlacement', () => {
     expect(placement.selectedCodes.value).toEqual(['news_banner'])
   })
 
-  it('一个位都没选_保存被拦下并提示', async () => {
+  it('load_广告没配投放位_默认自动分配', async () => {
     const deps = fakeDeps()
     const placement = usePlacement(deps)
-    await placement.load()
+
+    await placement.load([])
+
+    expect(placement.autoMode.value).toBe(true)
+    expect(placement.selectedCodes.value).toEqual([])
+  })
+
+  it('load_广告配了投放位_回显手工模式', async () => {
+    const deps = fakeDeps()
+    const placement = usePlacement(deps)
+
+    await placement.load(['news_banner'])
+
+    expect(placement.autoMode.value).toBe(false)
+    expect(placement.selectedCodes.value).toEqual(['news_banner'])
+  })
+
+  it('toggle_手动选位_退出自动分配', async () => {
+    const deps = fakeDeps()
+    const placement = usePlacement(deps)
+    await placement.load([])
+
+    placement.toggle('news_banner')
+
+    expect(placement.autoMode.value).toBe(false)
+    expect(placement.selectedCodes.value).toEqual(['news_banner'])
+  })
+
+  it('setAutoMode_切到自动分配_清空已选位', async () => {
+    const deps = fakeDeps()
+    const placement = usePlacement(deps)
+    await placement.load(['news_banner'])
+
+    placement.setAutoMode(true)
+
+    expect(placement.autoMode.value).toBe(true)
+    expect(placement.selectedCodes.value).toEqual([])
+  })
+
+  it('save_未选投放位_按任意站点任意广告位保存', async () => {
+    const deps = fakeDeps()
+    const placement = usePlacement(deps)
+    await placement.load([])
 
     const ok = await placement.save(9)
 
-    expect(ok).toBe(false)
-    expect(deps.saveSpy).not.toHaveBeenCalled()
-    expect(deps.notifySpy).toHaveBeenCalledWith('warning', expect.stringContaining('至少选一个广告位'))
+    expect(ok).toBe(true)
+    expect(deps.saveSpy).toHaveBeenCalledWith(9, expect.objectContaining({ slotCodes: [] }))
+    expect(deps.notifySpy).toHaveBeenCalledWith('success', expect.stringContaining('任意站点任意广告位'))
   })
 
   it('保存失败_展示后端原文', async () => {

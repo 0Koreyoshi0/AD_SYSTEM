@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -113,7 +113,22 @@ onMounted(load)
           <span v-if="selectedAd" class="muted">当前状态：{{ statusText(selectedAd.status) }}</span>
         </el-form-item>
 
-        <el-form-item label="投放位置">
+        <el-form-item label="投放范围">
+          <el-radio-group
+            :model-value="placement.autoMode.value"
+            @change="(value: string | number | boolean | undefined) => placement.setAutoMode(value === true)"
+          >
+            <el-radio :value="true">自动分配（任意站点任意广告位）</el-radio>
+            <el-radio :value="false">手工指定广告位（高级）</el-radio>
+          </el-radio-group>
+          <span v-if="placement.autoMode.value" class="muted">
+            不选投放位 = 任意站点任意广告位，由平台在媒体站请求时现场分配；
+            同一条广告在同一个站点最多只占一个广告位
+          </span>
+          <span v-else class="muted">手工配置按人工配置投，不参与自动分配；每站最多 1 个位</span>
+        </el-form-item>
+
+        <el-form-item v-if="!placement.autoMode.value" label="投放位置">
           <div class="sites">
             <div v-for="group in grouped" :key="group.siteCode" class="site-block">
               <div class="site-title">{{ group.siteCode }}（每站最多 1 个位）</div>

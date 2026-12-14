@@ -70,4 +70,22 @@ describe('useAdCreate', () => {
     const payload = deps.submitSpy.mock.calls[0][0] as AdSubmitPayload
     expect(payload.target).toEqual({ categoryIds: [], keywords: [], regions: [], hours: [] })
   })
+
+  it('submit_没选投放位_照常提交且载荷不带投放位', async () => {
+    const deps = fakeDeps()
+    const form = useAdCreate(deps)
+    // 电商站提交表单本来就没有投放位字段：不选 = 任意站点任意广告位
+    form.model.title = '没选投放位也能投'
+    form.model.bidPrice = 8
+    form.model.budgetTotal = 100
+    form.model.creativeUrl = 'https://picsum.photos/seed/y/300/250'
+    form.model.landingUrl = 'http://127.0.0.1:8080/product/1'
+
+    const ok = await form.submitForm()
+
+    expect(ok).toBe(true)
+    const payload = deps.submitSpy.mock.calls[0][0] as AdSubmitPayload
+    expect(Object.prototype.hasOwnProperty.call(payload, 'slotCodes')).toBe(false)
+    expect(deps.notifySpy).toHaveBeenCalledWith('success', '已提交，等待平台审核')
+  })
 })
