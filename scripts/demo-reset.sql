@@ -19,6 +19,8 @@ DELETE FROM media_site WHERE id > 3;
 DELETE FROM member WHERE id > 4;
 DELETE FROM sys_user WHERE id > 4;
 
+DELETE FROM ad_slot WHERE slot_code LIKE 'news_dup_%' OR slot_code LIKE 'news_test_%';
+
 ALTER TABLE advertiser_ad AUTO_INCREMENT = 1;
 ALTER TABLE ad_event AUTO_INCREMENT = 1;
 ALTER TABLE ad_audit_log AUTO_INCREMENT = 1;

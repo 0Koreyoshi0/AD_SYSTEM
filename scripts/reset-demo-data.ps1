@@ -118,12 +118,12 @@ Write-Host ('--   保持待审：' + $ads[1].title + '（' + $platformAdIds[1] +
 # ---------- 4. 广告主给已通过的广告配投放位（v1.1：配置不重新审核） ----------
 $advToken = Login 'http://127.0.0.1:8081/api/auth/login' 'advertiser1' `
     '{"username":"advertiser1","password":"Admin@123"}'
-$placeBody = '{"slotCodes":["news_banner","video_feed"],"target":null}'
+$placeBody = '{"slotCodes":["news_banner","video_preroll"],"target":null}'
 $f = Join-Path $logDir 'placement.json'
 [System.IO.File]::WriteAllText($f, $placeBody, (New-Object System.Text.UTF8Encoding($false)))
 $raw = Invoke-Json ('http://127.0.0.1:8081/api/advertiser/ad/' + $platformAdIds[0] + '/placement') 'PUT' $f $advToken
 if (($raw | ConvertFrom-Json).code -ne 0) { Fail ('配置投放位失败：' + $raw) }
-Write-Host 'OK   投放位配置：news_banner + video_feed'
+Write-Host 'OK   投放位配置：news_banner（图文站首页）+ video_preroll（视频站前贴片）'
 
 # ---------- 4.5 让电商站拉一次平台（跨站只有拉取方向，镜像才会刷新） ----------
 $raw = Invoke-Json 'http://127.0.0.1:8080/api/mall/ad' 'GET' $null $mallToken

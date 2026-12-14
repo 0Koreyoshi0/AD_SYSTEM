@@ -2,11 +2,14 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { videoFeed, type FeedItem } from '../api/video'
-import { useAdSlot } from '../composables/useAdSlot'
+import { useAdSlot, type PrerollAd } from '../composables/useAdSlot'
+import { resolvePreroll } from '../composables/usePreroll'
 
 const items = ref<FeedItem[]>([])
 const loading = ref(false)
 const current = ref<FeedItem | null>(null)
+/** 本次播放实际要播的贴片：feed 内嵌优先，否则用广告位接口那条 */
+const activePreroll = ref<PrerollAd | null>(null)
 const skipLeft = ref(0)
 const slot = useAdSlot('video_preroll')
 
@@ -28,9 +31,11 @@ function beginSkipCountdown(seconds: number): void {
 
 function play(item: FeedItem): void {
   current.value = item
-  if (item.preroll) {
-    beginSkipCountdown(item.preroll.skipAfter)
-    void slot.onVisible(item.preroll.adId)
+  const preroll = resolvePreroll(item.preroll, slot.ads.value)
+  activePreroll.value = preroll
+  if (preroll) {
+    beginSkipCountdown(preroll.skipAfter)
+    void slot.onVisible(preroll.adId)
   }
 }
 
@@ -69,12 +74,12 @@ onUnmounted(() => {
     <el-card class="player">
       <template #header>{{ current ? current.caption : '点击右侧视频开始播放' }}</template>
       <div class="stage">
-        <div v-if="current?.preroll" class="preroll">
-          <p class="ad-label">广告 · {{ current.preroll.title }}</p>
+        <div v-if="activePreroll" class="preroll">
+          <p class="ad-label">广告 · {{ activePreroll.title }}</p>
           <p class="hint">{{ skipLeft > 0 ? `贴片播放中，${skipLeft} 秒后可跳过` : '现在可以跳过' }}</p>
           <div class="actions">
             <el-button size="small" :disabled="skipLeft > 0" @click="skip">跳过广告</el-button>
-            <a :href="current.preroll.clickUrl" class="click-through">了解详情</a>
+            <a :href="activePreroll.clickUrl" class="click-through">了解详情</a>
           </div>
         </div>
         <el-empty v-else description="暂无贴片广告（未登录或平台不可达时不插广告）" />
