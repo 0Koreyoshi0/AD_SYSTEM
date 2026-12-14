@@ -1,5 +1,7 @@
 package com.adput.mall.ad;
 
+import com.adput.mall.support.MallDbTestSupport;
+
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -22,7 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(properties = "adput.mall.platform-base-url=http://127.0.0.1:1")
-class MallAdStaleTest {
+class MallAdStaleTest extends MallDbTestSupport {
 
     @Autowired
     private MockMvc mockMvc;

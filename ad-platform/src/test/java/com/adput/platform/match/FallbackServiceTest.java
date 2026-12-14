@@ -1,5 +1,7 @@
 package com.adput.platform.match;
 
+import com.adput.platform.support.AdDbTestSupport;
+
 import com.adput.common.dto.AdServeItem;
 import com.adput.platform.ad.mapper.AdMapper;
 import com.adput.platform.ad.model.Ad;
@@ -22,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @Tag("db")
 @SpringBootTest
-class FallbackServiceTest {
+class FallbackServiceTest extends AdDbTestSupport {
 
     @Autowired
     private FallbackService fallbackService;

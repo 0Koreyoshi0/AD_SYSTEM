@@ -202,8 +202,12 @@ scripts\check-isolation.cmd  # NFR-07 站点隔离静态自检
 scripts\bench.cmd            # NFR-01 投放接口冒烟（200 请求）
 scripts\check-cloud.cmd      # 已部署环境冒烟：默认打 http://43.142.11.3:8002
 scripts\deploy-prepare.cmd   # 发版前生成「本期填写块」（jar 指纹/前端产物/迁移脚本）
+scripts\reset-demo-data.cmd  # 重置本机演示数据：清空后由电商站提交、平台审核生成 3 条广告
 scripts\stop-all.cmd         # 停服
 ```
+
+`mvn test` 跑完会自动清理自己插入的行（`AdDbTestSupport` / `MallDbTestSupport`：
+用例前记每张表最大 id，结束后删掉更大的行），所以本机开发库里不会再留下「测试广告」「商城投放…」这类残留。
 
 `check-cloud.cmd` 会依次验：四个角色登录（带 `Origin`，顺便验跨域白名单）、广告主广告位目录与分站数据、
 媒体只能看到自己站点的位、跨角色一律 40301、管理端分页，全绿输出 `CLOUD_CHECK_PASSED`；

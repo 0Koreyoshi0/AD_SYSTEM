@@ -1,5 +1,7 @@
 package com.adput.mall.behavior;
 
+import com.adput.mall.support.MallDbTestSupport;
+
 import com.jayway.jsonpath.JsonPath;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
@@ -34,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
-class BrowseReportTest {
+class BrowseReportTest extends MallDbTestSupport {
 
     private static final AtomicInteger PLATFORM_STATUS = new AtomicInteger(200);
     private static HttpServer stub;

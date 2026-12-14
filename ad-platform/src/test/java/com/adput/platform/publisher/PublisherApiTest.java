@@ -1,5 +1,7 @@
 package com.adput.platform.publisher;
 
+import com.adput.platform.support.AdDbTestSupport;
+
 import com.adput.platform.ad.mapper.AdSlotMapper;
 import com.adput.platform.ad.model.AdSlot;
 import com.jayway.jsonpath.JsonPath;
@@ -29,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
-class PublisherApiTest {
+class PublisherApiTest extends AdDbTestSupport {
 
     private static final String PASSWORD = "Admin@123";
 

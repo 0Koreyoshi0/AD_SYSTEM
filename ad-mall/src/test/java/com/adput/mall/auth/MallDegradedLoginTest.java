@@ -1,5 +1,7 @@
 package com.adput.mall.auth;
 
+import com.adput.mall.support.MallDbTestSupport;
+
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -24,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(properties = "adput.mall.platform-base-url=http://127.0.0.1:1")
-class MallDegradedLoginTest {
+class MallDegradedLoginTest extends MallDbTestSupport {
 
     private static final String DEMO_HASH = "$2a$10$ppHBk1Dr6Qg3o0hZKEzpx.9bYlTONFOYyUG1l/R4ZauAuLnnTcemG";
 

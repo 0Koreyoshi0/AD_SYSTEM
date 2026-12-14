@@ -1,5 +1,7 @@
 package com.adput.platform.interest;
 
+import com.adput.platform.support.AdDbTestSupport;
+
 import com.adput.common.sign.SignUtil;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Tag;
@@ -24,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
-class InterestFlowTest {
+class InterestFlowTest extends AdDbTestSupport {
 
     private static final String MALL_SITE = "mall";
     private static final String MALL_SECRET = "mall_secret_dev_change_me";

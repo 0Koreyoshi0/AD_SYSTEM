@@ -1,5 +1,7 @@
 package com.adput.mall.product;
 
+import com.adput.mall.support.MallDbTestSupport;
+
 import com.adput.mall.auth.Merchant;
 import com.adput.mall.auth.MerchantMapper;
 import com.jayway.jsonpath.JsonPath;
@@ -25,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
-class ProductIsolationTest {
+class ProductIsolationTest extends MallDbTestSupport {
 
     private static final String DEMO_HASH = "$2a$10$ppHBk1Dr6Qg3o0hZKEzpx.9bYlTONFOYyUG1l/R4ZauAuLnnTcemG";
 

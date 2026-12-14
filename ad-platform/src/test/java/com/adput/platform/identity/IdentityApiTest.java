@@ -1,5 +1,7 @@
 package com.adput.platform.identity;
 
+import com.adput.platform.support.AdDbTestSupport;
+
 import com.adput.common.sign.SignUtil;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Tag;
@@ -26,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
-class IdentityApiTest {
+class IdentityApiTest extends AdDbTestSupport {
 
     private static final String PLATFORM_SECRET = "platform_secret_dev_change_me";
 

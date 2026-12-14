@@ -1,5 +1,7 @@
 package com.adput.platform.report;
 
+import com.adput.platform.support.AdDbTestSupport;
+
 import com.adput.common.sign.SignUtil;
 import com.adput.platform.billing.AdEvent;
 import com.adput.platform.billing.AdEventMapper;
@@ -28,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
-class ReportApiTest {
+class ReportApiTest extends AdDbTestSupport {
 
     private static final String SITE = "mall";
     private static final String SECRET = "mall_secret_dev_change_me";

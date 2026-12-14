@@ -1,5 +1,7 @@
 package com.adput.mall.ad;
 
+import com.adput.mall.support.MallDbTestSupport;
+
 import com.jayway.jsonpath.JsonPath;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
@@ -31,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
-class MallAdFlowTest {
+class MallAdFlowTest extends MallDbTestSupport {
 
     private static final java.util.concurrent.atomic.AtomicLong AD_ID_SEQ =
             new java.util.concurrent.atomic.AtomicLong(100000 + (System.currentTimeMillis() % 900000));

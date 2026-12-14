@@ -1,5 +1,7 @@
 package com.adput.mall.support;
 
+import com.adput.mall.support.MallDbTestSupport;
+
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,7 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
-class UnknownPathTest {
+class UnknownPathTest extends MallDbTestSupport {
 
     @Autowired
     private MockMvc mockMvc;

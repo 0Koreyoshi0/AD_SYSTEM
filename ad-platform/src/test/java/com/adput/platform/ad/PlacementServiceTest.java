@@ -1,5 +1,7 @@
 package com.adput.platform.ad;
 
+import com.adput.platform.support.AdDbTestSupport;
+
 import com.adput.common.api.ErrorCode;
 import com.adput.common.dto.AdTarget;
 import com.adput.common.exception.BizException;
@@ -29,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @Tag("db")
 @SpringBootTest
-class PlacementServiceTest {
+class PlacementServiceTest extends AdDbTestSupport {
 
     private static final long MALL_MEMBER_ID = 2L;
     private static final long OPERATOR_ID = 2L;

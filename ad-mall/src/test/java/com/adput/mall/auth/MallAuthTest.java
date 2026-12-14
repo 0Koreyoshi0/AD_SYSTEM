@@ -1,5 +1,7 @@
 package com.adput.mall.auth;
 
+import com.adput.mall.support.MallDbTestSupport;
+
 import com.jayway.jsonpath.JsonPath;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
@@ -31,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
-class MallAuthTest {
+class MallAuthTest extends MallDbTestSupport {
 
     private static final String DEMO_HASH = "$2a$10$ppHBk1Dr6Qg3o0hZKEzpx.9bYlTONFOYyUG1l/R4ZauAuLnnTcemG";
     private static final String STUB_UID = "U900001";

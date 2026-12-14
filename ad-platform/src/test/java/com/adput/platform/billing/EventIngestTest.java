@@ -1,5 +1,7 @@
 package com.adput.platform.billing;
 
+import com.adput.platform.support.AdDbTestSupport;
+
 import com.adput.common.sign.SignUtil;
 import com.adput.platform.ad.mapper.AdMapper;
 import com.jayway.jsonpath.JsonPath;
@@ -31,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
-class EventIngestTest {
+class EventIngestTest extends AdDbTestSupport {
 
     private static final String SITE = "news";
     private static final String SECRET = "news_secret_dev_change_me";

@@ -1,5 +1,7 @@
 package com.adput.platform.ad;
 
+import com.adput.platform.support.AdDbTestSupport;
+
 import com.adput.common.sign.SignUtil;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Tag;
@@ -21,7 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
-class AdSlotTest {
+class AdSlotTest extends AdDbTestSupport {
 
     private static final String NEWS_SITE = "news";
     private static final String NEWS_SECRET = "news_secret_dev_change_me";

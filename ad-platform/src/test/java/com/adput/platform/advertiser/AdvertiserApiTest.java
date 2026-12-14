@@ -1,5 +1,7 @@
 package com.adput.platform.advertiser;
 
+import com.adput.platform.support.AdDbTestSupport;
+
 import com.adput.platform.ad.mapper.AdMapper;
 import com.adput.platform.ad.model.Ad;
 import com.jayway.jsonpath.JsonPath;
@@ -31,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
-class AdvertiserApiTest {
+class AdvertiserApiTest extends AdDbTestSupport {
 
     private static final String PASSWORD = "Admin@123";
     private static final long MY_MEMBER_ID = 2L;

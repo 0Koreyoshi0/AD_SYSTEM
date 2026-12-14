@@ -1,5 +1,7 @@
 package com.adput.platform.match;
 
+import com.adput.platform.support.AdDbTestSupport;
+
 import com.adput.common.dto.AdTarget;
 import com.adput.platform.ad.TargetParser;
 import com.adput.platform.ad.mapper.AdMapper;
@@ -23,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @Tag("db")
 @SpringBootTest
-class RecallServiceTest {
+class RecallServiceTest extends AdDbTestSupport {
 
     @Autowired
     private RecallService recallService;

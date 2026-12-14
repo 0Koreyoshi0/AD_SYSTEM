@@ -1,5 +1,7 @@
 package com.adput.platform.billing;
 
+import com.adput.platform.support.AdDbTestSupport;
+
 import com.adput.platform.ad.mapper.AdMapper;
 import com.adput.platform.ad.model.Ad;
 import org.junit.jupiter.api.Tag;
@@ -21,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** 预算扣减并发安全（Review Focus #3：100 线程不能把余额扣成负数）。 */
 @Tag("db")
 @SpringBootTest
-class BudgetConcurrencyTest {
+class BudgetConcurrencyTest extends AdDbTestSupport {
 
     @Autowired
     private BudgetService budgetService;

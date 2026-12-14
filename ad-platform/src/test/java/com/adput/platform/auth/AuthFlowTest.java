@@ -1,5 +1,7 @@
 package com.adput.platform.auth;
 
+import com.adput.platform.support.AdDbTestSupport;
+
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -19,7 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
-class AuthFlowTest {
+class AuthFlowTest extends AdDbTestSupport {
 
     @Autowired
     private MockMvc mockMvc;
