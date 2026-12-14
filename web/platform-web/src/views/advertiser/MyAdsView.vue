@@ -50,8 +50,9 @@ onMounted(load)
         <div class="bar">
           <span>我的广告（{{ user?.name }}）</span>
           <div class="filters">
-            <el-select v-model="status" placeholder="全部状态" clearable style="width: 140px" @change="load">
-              <el-option v-for="(label, key) in AD_STATUS_TEXT" :key="key" :label="label" :value="key" />
+            <el-select v-model="status" placeholder="全部状态" style="width: 140px" @change="load">
+              <el-option label="全部状态" value="" />
+          <el-option v-for="(label, key) in AD_STATUS_TEXT" :key="key" :label="label" :value="key" />
             </el-select>
             <el-button @click="load">刷新</el-button>
           </div>

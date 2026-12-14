@@ -36,6 +36,8 @@ export interface MallAdView {
   syncedAt: string
   /** 平台不可达时为 true，页面需要提示数据可能过期 */
   stale: boolean
+  /** false 表示平台已查不到这条广告（历史引用），投放参数为空、不能重投 */
+  detailAvailable: boolean
   // 以下为投放参数，仅供重投表单回填（平台返回透传，本站不落库）
   creativeType?: string
   creativeUrl?: string

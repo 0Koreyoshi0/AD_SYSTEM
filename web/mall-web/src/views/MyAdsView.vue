@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { AdResubmitPayload, MallAdView } from '../api/mall'
 import { useMyAds } from '../composables/useMyAds'
 import { statusText } from '../utils/adStatus'
 
-const { rows, loading, error, stale, load, resubmit } = useMyAds()
+const { rows, loading, error, stale, load, resubmit, startPolling, stopPolling } = useMyAds()
 
 const dialogVisible = ref(false)
 const editing = ref<MallAdView | null>(null)
@@ -16,15 +16,22 @@ const isEmpty = computed(() => !loading.value && rows.value.length === 0)
 
 onMounted(() => {
   void load()
+  startPolling()
 })
+
+onBeforeUnmount(stopPolling)
 
 function canResubmitRow(row: MallAdView): boolean {
   return ['REJECTED', 'OFFLINE'].includes((row.status || '').toUpperCase())
 }
 
 function openResubmit(row: MallAdView): void {
+  if (!row.detailAvailable) {
+    ElMessage.warning('平台已查不到这条广告（可能已被删除），无法重投')
+    return
+  }
   if (!row.targetJson || !row.creativeUrl || !row.scheduleStart || !row.scheduleEnd) {
-    ElMessage.warning('平台数据暂不可用，请稍后刷新再重投')
+    ElMessage.warning('平台数据不完整，请稍后刷新再重投')
     return
   }
   editing.value = row
@@ -121,9 +128,17 @@ async function submitResubmit(): Promise<void> {
       <el-table-column prop="syncedAt" label="最后同步" min-width="160" />
       <el-table-column label="操作" width="130">
         <template #default="{ row }">
-          <el-button v-if="canResubmitRow(row)" type="primary" link size="small" @click="openResubmit(row)">
-            修改并重新送审
-          </el-button>
+          <el-tooltip
+            v-if="canResubmitRow(row)"
+            :content="row.detailAvailable ? '改完需重新审核' : '平台已查不到这条广告（可能已被删除），无法重投'"
+            placement="top"
+          >
+            <span>
+              <el-button type="primary" link size="small" :disabled="!row.detailAvailable" @click="openResubmit(row)">
+                修改并重新送审
+              </el-button>
+            </span>
+          </el-tooltip>
         </template>
       </el-table-column>
     </el-table>

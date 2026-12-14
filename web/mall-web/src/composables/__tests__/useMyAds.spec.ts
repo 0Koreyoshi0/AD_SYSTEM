@@ -10,6 +10,7 @@ function row(overrides: Partial<MallAdView> = {}): MallAdView {
     status: 'AUDITING',
     syncedAt: '2026-12-14T10:00:00',
     stale: false,
+    detailAvailable: true,
     ...overrides
   }
 }
@@ -73,5 +74,19 @@ describe('useMyAds 我的广告', () => {
     const vm = useMyAds(deps)
     await vm.load()
     expect(vm.stale.value).toBe(true)
+  })
+})
+describe('useMyAds 轮询', () => {
+  it('startPolling_到点_自动刷新且可停止', async () => {
+    vi.useFakeTimers()
+    const myAdsMock = vi.fn().mockResolvedValue([row()])
+    const vm = useMyAds({ myAds: myAdsMock, resubmitAd: vi.fn() }, 1000)
+    vm.startPolling()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(myAdsMock).toHaveBeenCalledTimes(1)
+    vm.stopPolling()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(myAdsMock).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
   })
 })
