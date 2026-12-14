@@ -16,6 +16,8 @@ public class AdRef {
     private Long platformAdId;
     private String title;
     private String status;
+    private String rejectReason;
+    private LocalDateTime auditAt;
     private LocalDateTime syncedAt;
     private LocalDateTime createdAt;
 
@@ -29,6 +31,10 @@ public class AdRef {
     public void setTitle(String title) { this.title = title; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getRejectReason() { return rejectReason; }
+    public void setRejectReason(String rejectReason) { this.rejectReason = rejectReason; }
+    public LocalDateTime getAuditAt() { return auditAt; }
+    public void setAuditAt(LocalDateTime auditAt) { this.auditAt = auditAt; }
     public LocalDateTime getSyncedAt() { return syncedAt; }
     public void setSyncedAt(LocalDateTime syncedAt) { this.syncedAt = syncedAt; }
     public LocalDateTime getCreatedAt() { return createdAt; }

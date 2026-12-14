@@ -103,7 +103,16 @@ public class PlatformAdClient {
         }
     }
 
-    /** 平台广告列表项（只取本站需要的字段）。 */
-    public record PageViewItem(Long id, Long memberId, String title, String status) {
+    /**
+     * 平台广告列表项：除状态外还带审核结果与投放参数，
+     * 供电商站「我的广告」展示驳回理由、回填重投表单（本站不另存广告详情）。
+     */
+    public record PageViewItem(Long id, Long memberId, String title, String status,
+                               String rejectReason, java.time.LocalDateTime auditAt,
+                               String creativeType, String creativeUrl, String landingUrl,
+                               String billingType, java.math.BigDecimal bidPrice,
+                               java.math.BigDecimal budgetTotal, java.math.BigDecimal budgetRemaining,
+                               java.time.LocalDateTime scheduleStart, java.time.LocalDateTime scheduleEnd,
+                               String targetJson) {
     }
 }

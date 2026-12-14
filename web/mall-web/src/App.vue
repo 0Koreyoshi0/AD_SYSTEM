@@ -19,6 +19,7 @@ function signOut(): void {
         <RouterLink to="/">商品</RouterLink>
         <RouterLink to="/products">我的商品</RouterLink>
         <RouterLink to="/ad/create">发布广告</RouterLink>
+      <RouterLink to="/ad/my">我的广告</RouterLink>
         <RouterLink to="/ads">效果看板</RouterLink>
       </nav>
       <div class="right">

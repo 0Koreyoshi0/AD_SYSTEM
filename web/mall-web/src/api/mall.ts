@@ -29,8 +29,29 @@ export interface MallAdView {
   platformAdId: number
   title: string
   status: string
+  /** 审核驳回理由（平台镜像，平台不可达时可能是上次同步值） */
+  rejectReason?: string | null
+  /** 最近审核时间 */
+  auditAt?: string | null
   syncedAt: string
+  /** 平台不可达时为 true，页面需要提示数据可能过期 */
   stale: boolean
+  // 以下为投放参数，仅供重投表单回填（平台返回透传，本站不落库）
+  creativeType?: string
+  creativeUrl?: string
+  landingUrl?: string
+  billingType?: string
+  bidPrice?: number
+  budgetTotal?: number
+  budgetRemaining?: number
+  scheduleStart?: string
+  scheduleEnd?: string
+  targetJson?: string
+}
+
+/** 重投载荷：在提交载荷基础上带 adId（平台广告 ID）。 */
+export interface AdResubmitPayload extends AdSubmitPayload {
+  adId: number
 }
 
 export interface AdSubmitPayload {
@@ -81,6 +102,11 @@ export function deleteProduct(id: number): Promise<void> {
 }
 
 export function createAd(payload: AdSubmitPayload): Promise<MallAdView> {
+  return request.post<MallAdView>('/api/mall/ad', payload)
+}
+
+/** 已驳回/已下线的广告改完重新送审（必须先改动实质内容，最终仍要平台审核）。 */
+export function resubmitAd(payload: AdResubmitPayload): Promise<MallAdView> {
   return request.post<MallAdView>('/api/mall/ad', payload)
 }
 

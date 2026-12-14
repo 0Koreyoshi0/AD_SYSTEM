@@ -11,6 +11,7 @@ const router = createRouter({
     { path: '/product/new', name: 'productCreate', component: () => import('../views/ProductEditView.vue'), meta: { requiresAuth: true } },
     { path: '/product/:id/edit', name: 'productEdit', component: () => import('../views/ProductEditView.vue'), meta: { requiresAuth: true } },
     { path: '/ad/create', name: 'adCreate', component: () => import('../views/AdCreateView.vue'), meta: { requiresAuth: true } },
+  { path: '/ad/my', name: 'myAds', component: () => import('../views/MyAdsView.vue'), meta: { requiresAuth: true } },
     { path: '/ads', name: 'ads', component: () => import('../views/AdStatView.vue'), meta: { requiresAuth: true } }
   ]
 })

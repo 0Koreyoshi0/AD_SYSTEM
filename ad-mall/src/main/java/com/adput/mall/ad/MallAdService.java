@@ -17,11 +17,15 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 电商站的投放入口：表单 → 平台 API（站点不存广告数据，只存引用）。
  *
  * <p>前端校验镜像平台规则，避免用户填完一半才被平台拒绝；但最终裁决仍在平台。</p>
+ *
+ * <p>v1.1 方案A：广告生命周期归电商站——本类负责提交、展示审核结果（状态/驳回理由/审核时间）、
+ * 以及已驳回/已下线广告的重新送审；投放应答配置（投放位/定向）与暂停投放归平台的广告主工作台。</p>
  */
 @Service
 public class MallAdService {
@@ -37,8 +41,12 @@ public class MallAdService {
         this.platformAdClient = platformAdClient;
     }
 
+    /** 提交新广告；带 adId 时表示对已驳回/已下线广告重新送审。 */
     public MallAdView create(MallLoginUser loginUser, AdSubmitRequest request) {
         validate(request);
+        if (request.adId() != null) {
+            return resubmit(loginUser, request);
+        }
         AdSubmitResult result = platformAdClient.submit(request);
         AdRef ref = new AdRef();
         ref.setMerchantId(loginUser.userId());
@@ -47,19 +55,21 @@ public class MallAdService {
         ref.setStatus(result.status());
         ref.setSyncedAt(LocalDateTime.now());
         adRefMapper.insert(ref);
-        return new MallAdView(ref.getId(), ref.getPlatformAdId(), ref.getTitle(), ref.getStatus(),
-                ref.getSyncedAt(), false);
+        return toView(ref, false, null);
     }
 
-    /** 列表：平台可达则同步一次状态，不可达就用本地缓存并标记 stale。 */
+    /**
+     * 列表：平台可达则同步一次状态与审核结果，不可达就用本地缓存并标记 stale。
+     * 投放参数（素材、出价、预算、排期、定向）不落库，由平台返回透传，供重投表单回填。
+     */
     public List<MallAdView> list(MallLoginUser loginUser) {
         List<AdRef> refs = adRefMapper.selectList(
                 new QueryWrapper<AdRef>().eq("merchant_id", loginUser.userId()).orderByDesc("id"));
         boolean stale = false;
-        Map<Long, String> remoteStatus = new HashMap<>();
+        Map<Long, PlatformAdClient.PageViewItem> remote = new HashMap<>();
         try {
             platformAdClient.pageByMember(loginUser.userId())
-                    .forEach(item -> remoteStatus.put(item.id(), item.status()));
+                    .forEach(item -> remote.put(item.id(), item));
         } catch (RuntimeException e) {
             stale = true;
             log.warn("平台广告状态同步失败，返回缓存：{}", e.toString());
@@ -67,16 +77,56 @@ public class MallAdService {
 
         List<MallAdView> views = new ArrayList<>();
         for (AdRef ref : refs) {
-            String fresh = remoteStatus.get(ref.getPlatformAdId());
-            if (fresh != null && !fresh.equals(ref.getStatus())) {
-                ref.setStatus(fresh);
-                ref.setSyncedAt(LocalDateTime.now());
-                adRefMapper.updateById(ref);
+            PlatformAdClient.PageViewItem fresh = remote.get(ref.getPlatformAdId());
+            if (fresh != null) {
+                boolean changed = !Objects.equals(fresh.status(), ref.getStatus())
+                        || !Objects.equals(fresh.rejectReason(), ref.getRejectReason())
+                        || !Objects.equals(fresh.auditAt(), ref.getAuditAt());
+                if (changed) {
+                    ref.setStatus(fresh.status());
+                    ref.setRejectReason(fresh.rejectReason());
+                    ref.setAuditAt(fresh.auditAt());
+                    ref.setSyncedAt(LocalDateTime.now());
+                    adRefMapper.updateById(ref);
+                }
             }
-            views.add(new MallAdView(ref.getId(), ref.getPlatformAdId(), ref.getTitle(), ref.getStatus(),
-                    ref.getSyncedAt(), stale));
+            views.add(toView(ref, stale, fresh));
         }
         return views;
+    }
+
+    /** 重投：只有已驳回/已下线的广告，且必须改动实质内容（由平台裁决），最终仍要再审。 */
+    private MallAdView resubmit(MallLoginUser loginUser, AdSubmitRequest request) {
+        AdRef ref = adRefMapper.selectOne(
+                new QueryWrapper<AdRef>().eq("platform_ad_id", request.adId()));
+        if (ref == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "广告不存在：" + request.adId());
+        }
+        if (!ref.getMerchantId().equals(loginUser.userId())) {
+            throw new BizException(ErrorCode.NO_PERMISSION, "无权修改其他商家的广告");
+        }
+        AdSubmitResult result = platformAdClient.submit(request);
+        ref.setTitle(request.title().trim());
+        ref.setStatus(result.status());
+        ref.setRejectReason("");
+        ref.setSyncedAt(LocalDateTime.now());
+        adRefMapper.updateById(ref);
+        return toView(ref, false, null);
+    }
+
+    private MallAdView toView(AdRef ref, boolean stale, PlatformAdClient.PageViewItem detail) {
+        return new MallAdView(ref.getId(), ref.getPlatformAdId(), ref.getTitle(), ref.getStatus(),
+                ref.getRejectReason(), ref.getAuditAt(), ref.getSyncedAt(), stale,
+                detail == null ? null : detail.creativeType(),
+                detail == null ? null : detail.creativeUrl(),
+                detail == null ? null : detail.landingUrl(),
+                detail == null ? null : detail.billingType(),
+                detail == null ? null : detail.bidPrice(),
+                detail == null ? null : detail.budgetTotal(),
+                detail == null ? null : detail.budgetRemaining(),
+                detail == null ? null : detail.scheduleStart(),
+                detail == null ? null : detail.scheduleEnd(),
+                detail == null ? null : detail.targetJson());
     }
 
     /** 越权访问返回 40301（记录存在但不属于你）。 */
@@ -120,8 +170,12 @@ public class MallAdService {
         }
     }
 
-    /** 商家看到的广告视图。 */
+    /** 商家看到的广告视图：审核结果 + 投放参数（后者仅供重投表单回填，来自平台不落库）。 */
     public record MallAdView(long id, long platformAdId, String title, String status,
-                             LocalDateTime syncedAt, boolean stale) {
+                             String rejectReason, LocalDateTime auditAt, LocalDateTime syncedAt,
+                             boolean stale, String creativeType, String creativeUrl, String landingUrl,
+                             String billingType, BigDecimal bidPrice, BigDecimal budgetTotal,
+                             BigDecimal budgetRemaining, LocalDateTime scheduleStart,
+                             LocalDateTime scheduleEnd, String targetJson) {
     }
 }

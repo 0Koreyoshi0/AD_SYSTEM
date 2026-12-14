@@ -1,4 +1,4 @@
-# Initialize the four databases from deploy/sql (idempotent; safe to run twice).
+﻿# Initialize the four databases from deploy/sql (idempotent; safe to run twice).
 # Reads credentials from <repo>/.env (git-ignored) and hands them to mysql through a
 # temporary --defaults-extra-file, so the password never appears on the command line.
 # ASCII-only on purpose: Windows PowerShell 5.1 reads BOM-less scripts as ANSI.
@@ -52,6 +52,7 @@ $files = @(
     '03-ad_news.sql',
     '04-ad_video.sql',
     '05-v1.1.sql',
+      '06-ad-ref-audit.sql',
     '90-seed.sql'
 )
 
