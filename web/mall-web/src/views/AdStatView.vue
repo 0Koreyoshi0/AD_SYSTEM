@@ -1,7 +1,8 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { adStat, myAds, type MallAdView } from '../api/mall'
+import { statusText } from '../utils/adStatus'
 
 interface Daily {
   statDate: string
@@ -58,7 +59,7 @@ onMounted(() => {
     <el-form inline @submit.prevent>
       <el-form-item label="选择广告">
         <el-select v-model="current" style="width: 280px" @change="loadStat">
-          <el-option v-for="ad in ads" :key="ad.id" :label="`#${ad.id} ${ad.title}（${ad.status}）`" :value="ad.id" />
+          <el-option v-for="ad in ads" :key="ad.id" :label="`#${ad.id} ${ad.title}（${statusText(ad.status)}）`" :value="ad.id" />
         </el-select>
       </el-form-item>
       <el-form-item>

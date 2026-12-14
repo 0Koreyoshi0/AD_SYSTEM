@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { offlineAd, pageAds, type AdRow } from '../api/admin'
+import { statusText } from '../utils/adStatus'
 
 const rows = ref<AdRow[]>([])
 const loading = ref(false)
@@ -64,7 +65,9 @@ function onPageChange(next: number): void {
     <el-table v-loading="loading" :data="rows" empty-text="暂无广告">
       <el-table-column prop="id" label="ID" width="70" />
       <el-table-column prop="title" label="标题" min-width="160" />
-      <el-table-column prop="status" label="状态" width="120" />
+      <el-table-column label="状态" width="120">
+        <template #default="{ row }">{{ statusText(row.status) }}</template>
+      </el-table-column>
       <el-table-column prop="bidPrice" label="出价" width="90" />
       <el-table-column prop="budgetRemaining" label="余额" width="100" />
       <el-table-column prop="rejectReason" label="驳回理由" min-width="140" />

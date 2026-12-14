@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { offlineMyAd, pageMyAds, type MyAdRow } from '../../api/advertiser'
 import { useAuth } from '../../composables/useAuth'
+import { AD_STATUS_TEXT, statusText } from '../../utils/adStatus'
 
 const { user } = useAuth()
 const rows = ref<MyAdRow[]>([])
@@ -12,16 +13,6 @@ const size = ref(10)
 const status = ref('')
 const loading = ref(false)
 const error = ref('')
-
-const statusText: Record<string, string> = {
-  DRAFT: '草稿',
-  AUDITING: '审核中',
-  REJECTED: '已驳回',
-  ONLINE: '投放中',
-  OFFLINE: '已下线',
-  EXHAUSTED: '预算耗尽',
-  EXPIRED: '已过期'
-}
 
 const isEmpty = computed(() => !loading.value && rows.value.length === 0)
 
@@ -60,7 +51,7 @@ onMounted(load)
           <span>我的广告（{{ user?.name }}）</span>
           <div class="filters">
             <el-select v-model="status" placeholder="全部状态" clearable style="width: 140px" @change="load">
-              <el-option v-for="(label, key) in statusText" :key="key" :label="label" :value="key" />
+              <el-option v-for="(label, key) in AD_STATUS_TEXT" :key="key" :label="label" :value="key" />
             </el-select>
             <el-button @click="load">刷新</el-button>
           </div>
@@ -74,7 +65,7 @@ onMounted(load)
         <el-table-column prop="adId" label="ID" width="70" />
         <el-table-column prop="title" label="标题" min-width="180" />
         <el-table-column label="状态" width="100">
-          <template #default="{ row }">{{ statusText[row.status] ?? row.status }}</template>
+          <template #default="{ row }">{{ statusText(row.status) }}</template>
         </el-table-column>
         <el-table-column prop="bidPrice" label="出价" width="90" />
         <el-table-column prop="budgetRemaining" label="预算余额" width="110" />

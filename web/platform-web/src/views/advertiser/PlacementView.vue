@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -10,6 +10,7 @@ import {
   type MyAdRow,
   type SlotOption
 } from '../../api/advertiser'
+import { statusText } from '../../utils/adStatus'
 import { usePlacement } from '../../composables/usePlacement'
 
 const route = useRoute()
@@ -109,7 +110,7 @@ onMounted(load)
           <el-select v-model="adId" style="width: 320px" @change="load">
             <el-option v-for="ad in myAds" :key="ad.adId" :label="`#${ad.adId} ${ad.title}`" :value="ad.adId" />
           </el-select>
-          <span v-if="selectedAd" class="muted">当前状态：{{ selectedAd.status }}</span>
+          <span v-if="selectedAd" class="muted">当前状态：{{ statusText(selectedAd.status) }}</span>
         </el-form-item>
 
         <el-form-item label="投放位置">
