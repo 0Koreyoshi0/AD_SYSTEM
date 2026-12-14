@@ -36,12 +36,12 @@ INSERT IGNORE INTO user_profile (id, uid, nickname, source_site) VALUES
 (3, 'U100003', '财经读者老王', 'news');
 
 INSERT IGNORE INTO user_interest (id, uid, tag_type, tag_value, weight, last_active_at) VALUES
-(1, 'U100001', 'CATEGORY', '数码',   82.0000, NOW()),
-(2, 'U100001', 'CATEGORY', '手机',   76.0000, NOW()),
-(3, 'U100001', 'KEYWORD',  '旗舰机', 68.0000, NOW()),
-(4, 'U100002', 'CATEGORY', '服饰',   64.0000, NOW()),
-(5, 'U100002', 'KEYWORD',  '连衣裙', 55.0000, NOW()),
-(6, 'U100003', 'CATEGORY', '财经',   71.0000, NOW());
+(1, 'U100001', 'CATEGORY', '数码',   3.0000, NOW()),
+(2, 'U100001', 'CATEGORY', '手机',   2.0000, NOW()),
+(3, 'U100001', 'KEYWORD',  '旗舰机', 2.0000, NOW()),
+(4, 'U100002', 'CATEGORY', '服饰',   3.0000, NOW()),
+(5, 'U100002', 'KEYWORD',  '连衣裙', 2.0000, NOW()),
+(6, 'U100003', 'CATEGORY', '财经',   3.0000, NOW());
 
 INSERT IGNORE INTO advertiser_ad
 (id, member_id, advertiser_id, title, description, creative_type, creative_url, landing_url,
@@ -97,7 +97,8 @@ INSERT IGNORE INTO browse_log (id, consumer_id, platform_uid, product_id, catego
 USE ad_news;
 
 INSERT IGNORE INTO reader (id, username, password_hash, nickname, platform_uid) VALUES
-(1, 'reader1', '$2a$10$ppHBk1Dr6Qg3o0hZKEzpx.9bYlTONFOYyUG1l/R4ZauAuLnnTcemG', '读者小张', 'U100003');
+(1, 'reader1', '$2a$10$ppHBk1Dr6Qg3o0hZKEzpx.9bYlTONFOYyUG1l/R4ZauAuLnnTcemG', '读者小张', 'U100003'),
+(2, 'reader2', '$2a$10$ppHBk1Dr6Qg3o0hZKEzpx.9bYlTONFOYyUG1l/R4ZauAuLnnTcemG', '数码控小林', 'U100001');
 
 INSERT IGNORE INTO slot_page (id, page_type, slot_code, enabled) VALUES
 (1, 'home', 'news_banner', 1),
