@@ -20,9 +20,11 @@ import java.util.stream.Collectors;
 public class ProductService {
 
     private final ProductMapper productMapper;
+    private final CategoryMapper categoryMapper;
 
-    public ProductService(ProductMapper productMapper) {
+    public ProductService(ProductMapper productMapper, CategoryMapper categoryMapper) {
         this.productMapper = productMapper;
+        this.categoryMapper = categoryMapper;
     }
 
     public PageView<ProductView> listOwn(long merchantId, int page, int size) {
@@ -110,6 +112,10 @@ public class ProductService {
         }
         if (request.categoryId() == null) {
             throw new BizException(ErrorCode.PARAM_INVALID, "categoryId 不能为空");
+        }
+        // 类目必须真实存在：否则商品会挂到不存在的类目上，广告定向与按类目聚合都会取不到数据
+        if (categoryMapper.selectById(request.categoryId()) == null) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "类目不存在：" + request.categoryId());
         }
     }
 
