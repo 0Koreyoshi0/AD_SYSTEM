@@ -14,7 +14,11 @@ import com.adput.platform.auth.AuthInterceptor;
 import com.adput.platform.auth.LoginUser;
 import com.adput.platform.auth.RequireRole;
 import com.adput.platform.interest.InterestService;
+import com.adput.platform.report.StatService;
 import jakarta.servlet.http.HttpServletRequest;
+
+import java.time.LocalDate;
+import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,11 +43,25 @@ public class AdminController {
     private final AdService adService;
     private final AuditService auditService;
     private final InterestService interestService;
+    private final StatService statService;
 
-    public AdminController(AdService adService, AuditService auditService, InterestService interestService) {
+    public AdminController(AdService adService, AuditService auditService, InterestService interestService,
+                           StatService statService) {
         this.adService = adService;
         this.auditService = auditService;
         this.interestService = interestService;
+        this.statService = statService;
+    }
+
+    /**
+     * 手动触发日结（幂等可重跑）：媒体收益读的是 settlement_daily，
+     * 而定时任务只在每天 00:05 结算「昨天」，测试与演示当天看不到收益，故提供手动入口。
+     */
+    @PostMapping("/stat/settle")
+    public ApiResult<Map<String, Object>> settle(@RequestParam(required = false) String date) {
+        LocalDate statDate = (date == null || date.isBlank()) ? LocalDate.now().minusDays(1) : LocalDate.parse(date);
+        int ads = statService.runFor(statDate);
+        return ApiResult.ok(Map.of("statDate", statDate.toString(), "ads", ads));
     }
 
     @GetMapping("/ad/page")
