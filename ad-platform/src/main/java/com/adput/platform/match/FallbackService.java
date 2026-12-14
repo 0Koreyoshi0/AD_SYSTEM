@@ -40,14 +40,14 @@ public class FallbackService {
     }
 
     /** 可投池：已按「出价倒序 → CTR 倒序 → id」排好，调用方直接取前 N 条。 */
-    public List<Ad> pool(String slotCode, int limit) {
+    public List<Ad> pool(String slotCode, String uid, int limit) {
         String code = slotCode == null ? "" : slotCode.trim().toLowerCase();
         AdSlot slot = code.isEmpty() ? null : adSlotMapper.selectBySlotCode(code);
         // 位不存在时也允许按 slotCode 过滤（历史数据 / 用例里临时造的位），只是没站点信息、
         // 也就谈不上「本站占位」——真实投放路径一定查得到位。
         Set<Long> occupiedElsewhere = slot == null || slot.getMediaSiteId() == null
                 ? Set.of()
-                : assignmentService.occupiedElsewhereIds(slot.getMediaSiteId(), code);
+                : assignmentService.occupiedElsewhereIds(uid, slot.getMediaSiteId(), code);
 
         List<Ad> ads = adMapper.selectOnlineCandidates(LocalDateTime.now());
         if (ads.isEmpty()) {
@@ -72,8 +72,8 @@ public class FallbackService {
     }
 
     /** 只取渲染字段（媒体站视角）。 */
-    public List<AdServeItem> pick(String slotCode, int limit) {
-        return pool(slotCode, limit).stream()
+    public List<AdServeItem> pick(String slotCode, String uid, int limit) {
+        return pool(slotCode, uid, limit).stream()
                 .map(ad -> new AdServeItem(ad.getId(), ad.getTitle(), ad.getCreativeUrl(), ad.getLandingUrl()))
                 .collect(Collectors.toList());
     }

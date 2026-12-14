@@ -67,7 +67,8 @@ $scriptMap = @(
     @{ file = '04-ad_video.sql';    schema = 'ad_video' },
     @{ file = '05-v1.1.sql';        schema = 'ad_platform' },
     @{ file = '06-ad-ref-audit.sql'; schema = 'ad_mall' },
-    @{ file = '07-ad-slot-assignment.sql'; schema = 'ad_platform' }
+    @{ file = '07-ad-slot-assignment.sql'; schema = 'ad_platform' },
+    @{ file = '08-ad-slot-assignment-uid.sql'; schema = 'ad_platform' }
 )
 foreach ($m in $scriptMap) {
     $path = Join-Path $root ("deploy\sql\" + $m.file)

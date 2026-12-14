@@ -63,6 +63,7 @@ public class AdServeController {
         }
         // 先把失效占位释放掉：广告下线/驳回/预算耗尽/过期、位被禁用都要立刻让出空位
         assignmentService.releaseInvalid(now);
+        assignmentService.releaseExpired(now);
 
         // v1.1：返回条数由广告位容量决定，媒体传的 topN 一律向下收敛
         int capacity = slot.getCapacity() == null || slot.getCapacity() <= 0 ? 1 : slot.getCapacity();

@@ -9,6 +9,7 @@ import com.adput.platform.ad.model.AdSlot;
 import com.adput.platform.ad.model.AdSlotAssignment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -21,11 +22,12 @@ import java.util.Set;
 /**
  * 广告位现场分配绑定（需求终稿 §2/§3）。
  *
- * <p>核心不变式：<b>同一条广告在同一个站点最多只占一个广告位</b>。
- * 由唯一键 (ad_id, media_site_id) 兜底，上层「已在本站占位就跳过」的过滤保证不会来回换位。</p>
+ * <p>核心不变式：<b>对同一个用户，同一条广告在同一个站点最多只占一个广告位</b>。
+ * 由唯一键 (uid, ad_id, media_site_id) 兜底；不同用户的分配互相独立，因此每个人都能拿到
+ * 与自己画像最匹配的广告。</p>
  *
- * <p>保留与释放：只要广告还能投就保留绑定；广告下线/驳回/审核中/预算耗尽/过期/删除，
- * 或者位被删/禁用/不属于该站点，立刻删除绑定把空位放出来。手工配置广告不写绑定表。</p>
+ * <p>绑定是「决策缓存」而非永久占位：{@code expire_at} 到期即重新决策；用户产生新的浏览行为时
+ * 由监听器清掉该用户的绑定；广告下线/驳回/预算耗尽/改手工位时立刻释放。</p>
  */
 @Service
 public class AdSlotAssignmentService {
@@ -36,36 +38,51 @@ public class AdSlotAssignmentService {
     public static final String SOURCE_RANDOM = "RANDOM";
     /** 分配来源：可投池兜底。 */
     public static final String SOURCE_FALLBACK = "FALLBACK";
+    /** 未登录请求的绑定键（站点级共用一套分配，同样受 TTL 管）。 */
+    public static final String ANON_UID = "ANON";
 
     private static final Logger log = LoggerFactory.getLogger(AdSlotAssignmentService.class);
 
     private final AdSlotAssignmentMapper assignmentMapper;
     private final AdMapper adMapper;
     private final AdSlotMapper adSlotMapper;
+    private final long ttlMinutes;
 
     public AdSlotAssignmentService(AdSlotAssignmentMapper assignmentMapper, AdMapper adMapper,
-                                   AdSlotMapper adSlotMapper) {
+                                   AdSlotMapper adSlotMapper,
+                                   @Value("${adput.platform.assignment-ttl-minutes:30}") long ttlMinutes) {
         this.assignmentMapper = assignmentMapper;
         this.adMapper = adMapper;
         this.adSlotMapper = adSlotMapper;
+        this.ttlMinutes = ttlMinutes;
     }
 
-    /** 占用位：同一广告同一站点永远只留一行（唯一键 + ON DUPLICATE KEY UPDATE）。 */
-    public void occupy(long adId, long mediaSiteId, String slotCode, String source) {
+    /** 占用位：同一用户同一广告同一站点永远只留一行（唯一键 + ON DUPLICATE KEY UPDATE）。 */
+    public void occupy(String uid, long adId, long mediaSiteId, String slotCode, String source) {
+        LocalDateTime now = LocalDateTime.now();
         AdSlotAssignment row = new AdSlotAssignment();
+        row.setUid(normalizeUid(uid));
         row.setAdId(adId);
         row.setMediaSiteId(mediaSiteId);
         row.setSlotCode(normalize(slotCode));
         row.setSource(source == null ? SOURCE_MATCH : source);
-        row.setAssignedAt(LocalDateTime.now());
+        row.setAssignedAt(now);
+        row.setExpireAt(now.plusMinutes(Math.max(ttlMinutes, 1L)));
         assignmentMapper.upsert(row);
-        log.debug("广告 {} 占用站点 {} 的广告位 {}", adId, mediaSiteId, row.getSlotCode());
+        log.debug("用户 {} 的广告 {} 占用站点 {} 的广告位 {}（{} 分钟后过期）",
+                row.getUid(), adId, mediaSiteId, row.getSlotCode(), Math.max(ttlMinutes, 1L));
     }
 
-    /** 某站点上「已被其它广告位占用」的广告 ID 集合（按位批量查，避免逐条）。 */
-    public Set<Long> occupiedElsewhereIds(long mediaSiteId, String slotCode) {
-        List<Long> ids = assignmentMapper.selectOccupiedElsewhereIds(mediaSiteId, normalize(slotCode));
+    /** 该用户在该站点上「已被其它广告位占用」的广告 ID 集合（只算未过期的）。 */
+    public Set<Long> occupiedElsewhereIds(String uid, long mediaSiteId, String slotCode) {
+        List<Long> ids = assignmentMapper.selectOccupiedElsewhereIds(
+                normalizeUid(uid), mediaSiteId, normalize(slotCode), LocalDateTime.now());
         return ids == null ? Set.of() : new HashSet<>(ids);
+    }
+
+    /** 某用户在某站点的有效绑定（排查/用例用）。 */
+    public List<AdSlotAssignment> ofUserSite(String uid, long mediaSiteId) {
+        return assignmentMapper.selectByUidAndSite(normalizeUid(uid), mediaSiteId, LocalDateTime.now());
     }
 
     /** 某广告的全部绑定（广告主/运维排查用）。 */
@@ -78,6 +95,28 @@ public class AdSlotAssignmentService {
         int removed = assignmentMapper.deleteByAd(adId);
         if (removed > 0) {
             log.info("广告 {} 的投放规则变更，释放 {} 条广告位占位", adId, removed);
+        }
+        return removed;
+    }
+
+    /**
+     * 行为上报后清掉该用户的绑定：让「最近兴趣」在下一次请求立即生效，不必干等 TTL。
+     *
+     * @return 清掉的绑定条数
+     */
+    public int releaseByUid(String uid) {
+        int removed = assignmentMapper.deleteByUid(normalizeUid(uid));
+        if (removed > 0) {
+            log.info("用户 {} 有新行为，释放 {} 条广告位占位，下次请求重新按画像决策", uid, removed);
+        }
+        return removed;
+    }
+
+    /** 清理过期绑定（每请求顺带跑一次，量很小）。 */
+    public int releaseExpired(LocalDateTime now) {
+        int removed = assignmentMapper.deleteExpired(now);
+        if (removed > 0) {
+            log.info("清理过期广告位占位 {} 条（{}）", removed, now);
         }
         return removed;
     }
@@ -100,8 +139,8 @@ public class AdSlotAssignmentService {
             }
             assignmentMapper.deleteById(row.getId());
             released++;
-            log.info("释放广告位占位：广告 {} 站点 {} 位 {}（{}）",
-                    row.getAdId(), row.getMediaSiteId(), row.getSlotCode(), reason);
+            log.info("释放广告位占位：用户 {} 广告 {} 站点 {} 位 {}（{}）",
+                    row.getUid(), row.getAdId(), row.getMediaSiteId(), row.getSlotCode(), reason);
         }
         return released;
     }
@@ -138,6 +177,11 @@ public class AdSlotAssignmentService {
             return "广告位不属于该站点";
         }
         return null;
+    }
+
+    /** 空白 UID 一律归到 ANON，避免每个匿名请求各建一套绑定。 */
+    private static String normalizeUid(String uid) {
+        return uid == null || uid.isBlank() ? ANON_UID : uid.trim();
     }
 
     private static String normalize(String slotCode) {

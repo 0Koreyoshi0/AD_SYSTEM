@@ -90,7 +90,8 @@ public class AdServeService {
         List<AdCandidate> invited = candidates.stream()
                 .filter(candidate -> MatchService.relevance(candidate, tags) >= minMatch)
                 .collect(Collectors.toList());
-        Set<Long> occupiedElsewhere = assignmentService.occupiedElsewhereIds(siteId, code);
+        String userKey = anonymous ? AdSlotAssignmentService.ANON_UID : uid;
+        Set<Long> occupiedElsewhere = assignmentService.occupiedElsewhereIds(userKey, siteId, code);
 
         // ① 定向候选按序取第一条本站未占位的
         if (!anonymous) {
@@ -104,20 +105,20 @@ public class AdServeService {
                 }
                 picked.add(scored.adId());
             }
-            List<AdServeItem> items = bind(picked, siteId, code, AdSlotAssignmentService.SOURCE_MATCH);
+            List<AdServeItem> items = bind(userKey, picked, siteId, code, AdSlotAssignmentService.SOURCE_MATCH);
             if (!items.isEmpty()) {
                 return new Decision(false, items, null, candidates.size(), invited.size());
             }
         }
 
         // ② 可投池：出价 / CTR 排序；未登录则在池子里随机挑
-        List<Ad> pool = fallbackService.pool(code, Math.max(max, POOL_SIZE));
+        List<Ad> pool = fallbackService.pool(code, userKey, Math.max(max, POOL_SIZE));
         List<Long> candidateIds = anonymous
                 ? randomPick(pool, max)
                 : pool.stream().limit(max).map(Ad::getId).collect(Collectors.toList());
         String source = anonymous ? AdSlotAssignmentService.SOURCE_RANDOM
                 : AdSlotAssignmentService.SOURCE_FALLBACK;
-        List<AdServeItem> items = bind(candidateIds, siteId, code, source);
+        List<AdServeItem> items = bind(userKey, candidateIds, siteId, code, source);
         if (!items.isEmpty()) {
             return new Decision(true, items, fallbackReason(anonymous, candidates.size(), invited.size()),
                     candidates.size(), invited.size());
@@ -134,7 +135,7 @@ public class AdServeService {
     }
 
     /** 命中即占位：自动投放的广告写绑定，手工配置的广告按人工配置投、不写绑定表。 */
-    private List<AdServeItem> bind(List<Long> adIds, long siteId, String slotCode, String source) {
+    private List<AdServeItem> bind(String uid, List<Long> adIds, long siteId, String slotCode, String source) {
         List<AdServeItem> items = new ArrayList<>(adIds.size());
         for (Long adId : adIds) {
             Ad ad = adId == null ? null : adMapper.selectById(adId);
@@ -142,7 +143,7 @@ public class AdServeService {
                 continue;
             }
             if (RecallService.autoPlaced(ad)) {
-                assignmentService.occupy(ad.getId(), siteId, slotCode, source);
+                assignmentService.occupy(uid, ad.getId(), siteId, slotCode, source);
             }
             items.add(new AdServeItem(ad.getId(), ad.getTitle(), ad.getCreativeUrl(), ad.getLandingUrl()));
         }

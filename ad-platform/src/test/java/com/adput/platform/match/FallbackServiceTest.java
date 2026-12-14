@@ -68,7 +68,7 @@ class FallbackServiceTest extends AdDbTestSupport {
         Ad expired = newAd("ONLINE", new BigDecimal("999.00"), new BigDecimal("500.00"),
                 LocalDateTime.now().minusDays(10), LocalDateTime.now().minusDays(9));
         try {
-            List<AdServeItem> items = fallbackService.pick("news_banner", 200);
+            List<AdServeItem> items = fallbackService.pick("news_banner", "U-FALLBACK", 200);
             assertFalse(items.stream().anyMatch(i -> i.adId() == expired.getId()),
                     "排期已结束的广告不能出现在兜底里");
         } finally {
@@ -81,7 +81,7 @@ class FallbackServiceTest extends AdDbTestSupport {
         Ad exhausted = newAd("ONLINE", new BigDecimal("888.00"), BigDecimal.ZERO,
                 LocalDateTime.now().minusHours(1), LocalDateTime.now().plusDays(1));
         try {
-            List<AdServeItem> items = fallbackService.pick("news_banner", 200);
+            List<AdServeItem> items = fallbackService.pick("news_banner", "U-FALLBACK", 200);
             assertFalse(items.stream().anyMatch(i -> i.adId() == exhausted.getId()),
                     "预算耗尽的广告不能出现在兜底里");
         } finally {
@@ -102,7 +102,7 @@ class FallbackServiceTest extends AdDbTestSupport {
                     .set("slot_codes", "[\"" + slot + "\"]").eq("id", ad.getId()));
         }
         try {
-            List<AdServeItem> items = fallbackService.pick(slot, 1);
+            List<AdServeItem> items = fallbackService.pick(slot, "U-FALLBACK", 1);
             assertEquals(1, items.size(), "limit=1 时只返回 1 条");
             assertEquals(high.getId(), items.get(0).adId(), "兜底按出价倒序，出价最高者优先");
         } finally {
@@ -120,7 +120,7 @@ class FallbackServiceTest extends AdDbTestSupport {
                     .set("slot_codes", null).eq("id", ad.getId()));
         }
         try {
-            List<AdServeItem> items = fallbackService.pick("news_banner", 200);
+            List<AdServeItem> items = fallbackService.pick("news_banner", "U-FALLBACK", 200);
             assertTrue(items.stream().anyMatch(i -> i.adId() == unplaced.getId()),
                     "没选投放位 = 任意站点任意位，兜底池里必须有它（同站占位由绑定表挡）");
         } finally {
@@ -140,7 +140,7 @@ class FallbackServiceTest extends AdDbTestSupport {
             adMapper.updateById(patch);
         }
         try {
-            List<AdServeItem> items = fallbackService.pick("news_banner", 3);
+            List<AdServeItem> items = fallbackService.pick("news_banner", "U-FALLBACK", 3);
             assertTrue(items.isEmpty(), "没有在投广告时兜底返回空，由媒体站渲染占位素材");
         } finally {
             int i = 0;
