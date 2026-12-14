@@ -1,8 +1,8 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { offlineAd, pageAds, type AdRow } from '../api/admin'
-import { statusText } from '../utils/adStatus'
+import { AD_STATUS_TEXT, statusText } from '../utils/adStatus'
 
 const rows = ref<AdRow[]>([])
 const loading = ref(false)
@@ -50,12 +50,9 @@ function onPageChange(next: number): void {
       <div class="head">
         <span>广告列表</span>
         <div class="filters">
-          <el-select v-model="status" placeholder="全部状态" clearable style="width: 150px" @change="load">
-            <el-option label="待审 AUDITING" value="AUDITING" />
-            <el-option label="投放中 ONLINE" value="ONLINE" />
-            <el-option label="已驳回 REJECTED" value="REJECTED" />
-            <el-option label="已下线 OFFLINE" value="OFFLINE" />
-            <el-option label="预算耗尽 EXHAUSTED" value="EXHAUSTED" />
+          <el-select v-model="status" placeholder="全部状态" style="width: 150px" @change="load">
+            <el-option label="全部状态" value="" />
+            <el-option v-for="(label, key) in AD_STATUS_TEXT" :key="key" :label="label" :value="key" />
           </el-select>
           <el-button size="small" @click="load">刷新</el-button>
         </div>
