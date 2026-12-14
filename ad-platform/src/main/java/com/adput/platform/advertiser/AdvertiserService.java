@@ -10,6 +10,7 @@ import com.adput.platform.ad.AdService;
 import com.adput.platform.ad.PlacementService;
 import com.adput.platform.ad.SlotCodesParser;
 import com.adput.platform.ad.model.Ad;
+import com.adput.platform.ad.model.AdSlot;
 import com.adput.platform.auth.LoginUser;
 import org.springframework.stereotype.Service;
 
@@ -34,12 +35,36 @@ public class AdvertiserService {
     private final AdService adService;
     private final PlacementService placementService;
     private final AdvertiserMapper advertiserMapper;
+    private final com.adput.platform.ad.mapper.AdSlotMapper adSlotMapper;
+    private final com.adput.platform.identity.mapper.MediaSiteMapper mediaSiteMapper;
 
     public AdvertiserService(AdService adService, PlacementService placementService,
-                             AdvertiserMapper advertiserMapper) {
+                             AdvertiserMapper advertiserMapper,
+                             com.adput.platform.ad.mapper.AdSlotMapper adSlotMapper,
+                             com.adput.platform.identity.mapper.MediaSiteMapper mediaSiteMapper) {
         this.adService = adService;
         this.placementService = placementService;
         this.advertiserMapper = advertiserMapper;
+        this.adSlotMapper = adSlotMapper;
+        this.mediaSiteMapper = mediaSiteMapper;
+    }
+
+    /** 可选广告位目录：只列开放中的位，并带上所属站点（前端按站点单选）。 */
+    public List<AdvertiserController.SlotOption> slotCatalog() {
+        Map<Long, String> siteCodes = new LinkedHashMap<>();
+        List<AdvertiserController.SlotOption> options = new ArrayList<>();
+        for (AdSlot slot : adSlotMapper.selectList(null)) {
+            if (slot.getStatus() == null || slot.getStatus() == 0) {
+                continue;
+            }
+            String siteCode = siteCodes.computeIfAbsent(slot.getMediaSiteId(), id -> {
+                com.adput.platform.identity.model.MediaSite site = mediaSiteMapper.selectById(id);
+                return site == null ? "site-" + id : site.getSiteCode();
+            });
+            options.add(new AdvertiserController.SlotOption(slot.getSlotCode(), slot.getSlotName(), siteCode,
+                    slot.getCapacity() == null ? 1 : slot.getCapacity(), slot.getStatus()));
+        }
+        return options;
     }
 
     /** API-PA1：我的广告分页。 */

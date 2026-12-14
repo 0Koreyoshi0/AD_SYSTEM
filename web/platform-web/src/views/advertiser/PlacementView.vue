@@ -1,0 +1,176 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import {
+  listSlotCatalog,
+  pageMyAds,
+  savePlacement,
+  type AdTarget,
+  type MyAdRow,
+  type SlotOption
+} from '../../api/advertiser'
+import { usePlacement } from '../../composables/usePlacement'
+
+const route = useRoute()
+const adId = ref<number>(Number(route.query.adId ?? 0))
+const myAds = ref<MyAdRow[]>([])
+
+const categoryIdsText = ref('')
+const keywordsText = ref('')
+const regionsText = ref('')
+const hoursText = ref('')
+
+const placement = usePlacement({
+  listSlots: listSlotCatalog,
+  savePlacement,
+  notify: (type, message) => {
+    if (type === 'error') {
+      ElMessage.error(message)
+    } else if (type === 'warning') {
+      ElMessage.warning(message)
+    } else {
+      ElMessage.success(message)
+    }
+  }
+})
+
+/** 按站点分组：每组用 radio 表达「每站至多 1 位」的硬约束。 */
+const grouped = computed(() => {
+  const map = new Map<string, SlotOption[]>()
+  for (const slot of placement.slots.value) {
+    const list = map.get(slot.siteCode) ?? []
+    list.push(slot)
+    map.set(slot.siteCode, list)
+  }
+  return [...map.entries()].map(([siteCode, slots]) => ({ siteCode, slots }))
+})
+
+const selectedAd = computed(() => myAds.value.find((ad) => ad.adId === adId.value))
+
+function selectedOfSite(siteCode: string): string {
+  return placement.selectedCodes.value.find((code) => placement.siteOf(code) === siteCode) ?? ''
+}
+
+function pick(siteCode: string, slotCode: string): void {
+  if (!slotCode || selectedOfSite(siteCode) === slotCode) {
+    return
+  }
+  placement.toggle(slotCode)
+}
+
+function nums(text: string): number[] {
+  return text
+    .split(/[,，\s]+/)
+    .map((item) => Number(item.trim()))
+    .filter((value) => Number.isFinite(value) && value > 0)
+}
+
+function words(text: string): string[] {
+  return text
+    .split(/[,，\s]+/)
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0)
+}
+
+async function load(): Promise<void> {
+  const data = await pageMyAds(undefined, 1, 100)
+  myAds.value = data.records
+  if (!adId.value && myAds.value.length > 0) {
+    adId.value = myAds.value[0].adId
+  }
+  await placement.load(selectedAd.value?.slotCodes ?? [])
+}
+
+async function save(): Promise<void> {
+  if (!adId.value) {
+    ElMessage.warning('先选一条广告')
+    return
+  }
+  const target: AdTarget = {
+    categoryIds: nums(categoryIdsText.value),
+    keywords: words(keywordsText.value),
+    regions: words(regionsText.value),
+    hours: nums(hoursText.value)
+  }
+  await placement.save(adId.value, target)
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <div>
+    <el-card>
+      <template #header>投放应答规则（投哪些位 + 投给谁）</template>
+
+      <el-form label-width="110px" size="small">
+        <el-form-item label="广告">
+          <el-select v-model="adId" style="width: 320px" @change="load">
+            <el-option v-for="ad in myAds" :key="ad.adId" :label="`#${ad.adId} ${ad.title}`" :value="ad.adId" />
+          </el-select>
+          <span v-if="selectedAd" class="muted">当前状态：{{ selectedAd.status }}</span>
+        </el-form-item>
+
+        <el-form-item label="投放位置">
+          <div class="sites">
+            <div v-for="group in grouped" :key="group.siteCode" class="site-block">
+              <div class="site-title">{{ group.siteCode }}（每站最多 1 个位）</div>
+              <el-radio-group
+                :model-value="selectedOfSite(group.siteCode)"
+                @change="(value: string | number | boolean | undefined) => pick(group.siteCode, String(value ?? ''))"
+              >
+                <el-radio v-for="slot in group.slots" :key="slot.slotCode" :value="slot.slotCode">
+                  {{ slot.slotName }}（{{ slot.slotCode }}，容量 {{ slot.capacity }}）
+                </el-radio>
+              </el-radio-group>
+            </div>
+            <el-empty v-if="grouped.length === 0" description="还没有开放的广告位" />
+          </div>
+        </el-form-item>
+
+        <el-form-item label="类目 ID">
+          <el-input v-model="categoryIdsText" placeholder="多个用逗号分隔，留空表示不限" />
+        </el-form-item>
+        <el-form-item label="关键词">
+          <el-input v-model="keywordsText" placeholder="多个用逗号分隔，留空表示不限" />
+        </el-form-item>
+        <el-form-item label="地域">
+          <el-input v-model="regionsText" placeholder="如 上海,北京，留空表示不限" />
+        </el-form-item>
+        <el-form-item label="时段">
+          <el-input v-model="hoursText" placeholder="0-23，多个用逗号分隔，留空表示全天" />
+        </el-form-item>
+
+        <el-form-item>
+          <el-button type="primary" :loading="placement.saving.value" @click="save">保存投放规则</el-button>
+          <span class="muted">保存后立即生效，不需要重新审核</span>
+        </el-form-item>
+      </el-form>
+
+      <el-alert v-if="placement.error.value" :title="placement.error.value" type="error" :closable="false" show-icon />
+    </el-card>
+  </div>
+</template>
+
+<style scoped>
+.sites {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.site-block {
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+  padding: 8px 12px;
+}
+.site-title {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.muted {
+  margin-left: 8px;
+  color: #909399;
+  font-size: 12px;
+}
+</style>

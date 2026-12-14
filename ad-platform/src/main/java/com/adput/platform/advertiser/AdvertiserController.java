@@ -40,6 +40,12 @@ public class AdvertiserController {
         this.advertiserService = advertiserService;
     }
 
+    /** 可选广告位目录（投放配置页按站点分组展示，只列开放中的位）。 */
+    @GetMapping("/slots")
+    public ApiResult<List<SlotOption>> slots() {
+        return ApiResult.ok(advertiserService.slotCatalog());
+    }
+
     /** API-PA1：我的广告列表。 */
     @GetMapping("/ad/page")
     public ApiResult<PageView<AdvertiserView.AdItem>> page(@RequestParam(required = false) String status,
@@ -96,5 +102,9 @@ public class AdvertiserController {
 
     /** 下线请求体。 */
     public record OfflineRequest(long adId) {
+    }
+
+    /** 广告位选项：slotCode + 所属站点 + 容量 + 状态。 */
+    public record SlotOption(String slotCode, String slotName, String siteCode, int capacity, int status) {
     }
 }

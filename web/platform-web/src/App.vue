@@ -1,9 +1,14 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { useAuth } from './composables/useAuth'
 
-const { isLoggedIn, user, logout } = useAuth()
+const { isLoggedIn, user, role, logout } = useAuth()
 const router = useRouter()
+
+const isAdmin = computed(() => role.value === 'ADMIN')
+const isAdvertiser = computed(() => role.value === 'ADVERTISER')
+const isPublisher = computed(() => role.value === 'PUBLISHER')
 
 function signOut(): void {
   logout()
@@ -14,13 +19,25 @@ function signOut(): void {
 <template>
   <el-container class="layout">
     <el-header class="header">
-      <span class="brand">广告平台 · 管理端</span>
+      <span class="brand">广告平台 · {{ isAdmin ? '管理端' : isAdvertiser ? '广告主工作台' : isPublisher ? '媒体工作台' : '控制台' }}</span>
       <nav class="nav">
-        <RouterLink to="/">首页</RouterLink>
-        <RouterLink to="/audit">广告审核</RouterLink>
-        <RouterLink to="/members">会员</RouterLink>
-        <RouterLink to="/interest">兴趣档案</RouterLink>
-        <RouterLink to="/ads">广告列表</RouterLink>
+        <template v-if="isAdmin">
+          <RouterLink to="/">首页</RouterLink>
+          <RouterLink to="/audit">广告审核</RouterLink>
+          <RouterLink to="/members">会员</RouterLink>
+          <RouterLink to="/interest">兴趣档案</RouterLink>
+          <RouterLink to="/ads">广告列表</RouterLink>
+        </template>
+        <template v-else-if="isAdvertiser">
+          <RouterLink to="/advertiser/ads">我的广告</RouterLink>
+          <RouterLink to="/advertiser/placement">投放配置</RouterLink>
+          <RouterLink to="/advertiser/stat">我的数据</RouterLink>
+        </template>
+        <template v-else-if="isPublisher">
+          <RouterLink to="/publisher/slots">我的广告位</RouterLink>
+          <RouterLink to="/publisher/stat">我的数据</RouterLink>
+          <RouterLink to="/publisher/settlement">结算单</RouterLink>
+        </template>
       </nav>
       <div class="right">
         <span v-if="isLoggedIn" class="who">{{ user?.name }}（{{ user?.role }}）</span>
