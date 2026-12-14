@@ -35,12 +35,19 @@ public class AdController {
         return ApiResult.ok(adService.submit(request, owner));
     }
 
+    /** 未传 memberId 时按站点自身会员收口，站点无需（也不应）自己猜会员 ID。 */
     @GetMapping("/page")
-    public ApiResult<PageView<Ad>> page(@RequestParam(required = false) String status,
+    public ApiResult<PageView<Ad>> page(HttpServletRequest httpRequest,
+                                        @RequestParam(required = false) String status,
                                         @RequestParam(required = false) Long memberId,
                                         @RequestParam(defaultValue = "1") int page,
                                         @RequestParam(defaultValue = "10") int size) {
-        return ApiResult.ok(adService.page(status, memberId, page, size));
+        Long scope = memberId;
+        if (scope == null) {
+            String siteCode = (String) httpRequest.getAttribute(SignatureInterceptor.ATTR_SITE_CODE);
+            scope = adOwnerResolver.resolve(siteCode).memberId();
+        }
+        return ApiResult.ok(adService.page(status, scope, page, size));
     }
 
     @PostMapping("/offline")

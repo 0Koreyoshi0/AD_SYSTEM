@@ -62,10 +62,10 @@ public class PlatformAdClient {
         return response.data();
     }
 
-    public List<PageViewItem> pageByMember(long memberId) {
+    /** 取本站点自己的广告（平台按站点会员收口，无需传会员 ID）。 */
+    public List<PageViewItem> pageByOwnAds() {
         ApiResult<PageView<PageViewItem>> response = restClient.get()
                 .uri(uri -> uri.path("/openapi/ad/page")
-                        .queryParam("memberId", memberId)
                         .queryParam("page", 1)
                         .queryParam("size", 100)
                         .build())

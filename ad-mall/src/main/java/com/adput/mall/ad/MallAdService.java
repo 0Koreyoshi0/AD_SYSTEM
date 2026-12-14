@@ -68,7 +68,7 @@ public class MallAdService {
         boolean stale = false;
         Map<Long, PlatformAdClient.PageViewItem> remote = new HashMap<>();
         try {
-            platformAdClient.pageByMember(loginUser.userId())
+            platformAdClient.pageByOwnAds()
                     .forEach(item -> remote.put(item.id(), item));
         } catch (RuntimeException e) {
             stale = true;
