@@ -9,10 +9,24 @@ DELETE FROM ad_audit_log;
 DELETE FROM budget_ledger;
 DELETE FROM settlement_daily;
 DELETE FROM api_nonce;
+DELETE FROM ad_slot_assignment;
 DELETE FROM advertiser_ad;
 DELETE FROM behavior_log;
 DELETE FROM user_interest;
 DELETE FROM user_profile;
+
+-- 重新写入演示用户档案与初始兴趣（与 90-seed 一致）：行为上报要求 UID 已在档案里
+INSERT INTO user_profile (id, uid, nickname, source_site) VALUES
+(1, 'U100001', '数码控小林', 'mall'),
+(2, 'U100002', '爱逛街的阿May', 'mall'),
+(3, 'U100003', '财经读者老王', 'news');
+INSERT INTO user_interest (id, uid, tag_type, tag_value, weight, last_active_at) VALUES
+(1, 'U100001', 'CATEGORY', '数码',   45.0000, NOW()),
+(2, 'U100001', 'CATEGORY', '手机',   40.0000, NOW()),
+(3, 'U100001', 'KEYWORD',  '旗舰机', 40.0000, NOW()),
+(4, 'U100002', 'CATEGORY', '服饰',   45.0000, NOW()),
+(5, 'U100002', 'KEYWORD',  '连衣裙', 40.0000, NOW()),
+(6, 'U100003', 'CATEGORY', '财经',   45.0000, NOW());
 
 -- 集成测试遗留：每跑一次 e2e 就会多一个 itXXXXX 站点/会员，测试还会直接插广告
 DELETE FROM media_site WHERE id > 3;

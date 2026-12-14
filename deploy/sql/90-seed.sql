@@ -36,12 +36,12 @@ INSERT IGNORE INTO user_profile (id, uid, nickname, source_site) VALUES
 (3, 'U100003', '财经读者老王', 'news');
 
 INSERT IGNORE INTO user_interest (id, uid, tag_type, tag_value, weight, last_active_at) VALUES
-(1, 'U100001', 'CATEGORY', '数码',   3.0000, NOW()),
-(2, 'U100001', 'CATEGORY', '手机',   2.0000, NOW()),
-(3, 'U100001', 'KEYWORD',  '旗舰机', 2.0000, NOW()),
-(4, 'U100002', 'CATEGORY', '服饰',   3.0000, NOW()),
-(5, 'U100002', 'KEYWORD',  '连衣裙', 2.0000, NOW()),
-(6, 'U100003', 'CATEGORY', '财经',   3.0000, NOW());
+(1, 'U100001', 'CATEGORY', '数码',   45.0000, NOW()),
+(2, 'U100001', 'CATEGORY', '手机',   40.0000, NOW()),
+(3, 'U100001', 'KEYWORD',  '旗舰机', 40.0000, NOW()),
+(4, 'U100002', 'CATEGORY', '服饰',   45.0000, NOW()),
+(5, 'U100002', 'KEYWORD',  '连衣裙', 40.0000, NOW()),
+(6, 'U100003', 'CATEGORY', '财经',   45.0000, NOW());
 
 INSERT IGNORE INTO advertiser_ad
 (id, member_id, advertiser_id, title, description, creative_type, creative_url, landing_url,

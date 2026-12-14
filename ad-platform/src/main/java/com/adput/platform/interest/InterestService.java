@@ -29,8 +29,8 @@ import java.util.stream.Collectors;
 @Service
 public class InterestService {
 
-    private static final BigDecimal ALPHA_CATEGORY = new BigDecimal("1.0");
-    private static final BigDecimal ALPHA_KEYWORD = new BigDecimal("0.8");
+    private static final BigDecimal ALPHA_CATEGORY = new BigDecimal("25");
+    private static final BigDecimal ALPHA_KEYWORD = new BigDecimal("25");
     private static final BigDecimal LONG_STAY_FACTOR = new BigDecimal("1.5");
     private static final int LONG_STAY_SECONDS = 30;
     private static final int TOP_TAGS = 50;
