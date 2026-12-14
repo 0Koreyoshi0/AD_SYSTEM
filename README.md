@@ -70,6 +70,17 @@ Maven 使用项目内包装 `scripts/mvn21.cmd`（临时把 `JAVA_HOME` 指向 J
 
 ## 五、快速开始
 
+### 演示账号（口令统一 `Admin@123`，仅本地实验环境）
+
+| 账号 | 角色 | 归属 | 能做什么 |
+|---|---|---|---|
+| `admin` | `ADMIN` | 平台 | 会员管理、广告审核、兴趣档案修正、全量广告列表 |
+| `advertiser1` | `ADVERTISER` | 优选商城（mall） | **不建广告、不传素材**；只管投放应答规则（投哪些位 + 投给谁）、下线、分站点数据、驳回后改内容重投 |
+| `publisher1` | `PUBLISHER` | 今日快讯（news） | 只启停新闻站广告位（`news_banner` / `news_sidebar`），看分位数据与结算单 |
+| `publisher2` | `PUBLISHER` | 闪影视频（video） | 只启停视频站广告位（`video_preroll` / `video_feed`），看分位数据与结算单 |
+
+三个前端登录同一平台后端（8081）：`web/platform-web` 按角色渲染菜单与路由（越权访问会被守卫送回本角色首页）。
+
 ```powershell
 # 1. 准备环境变量（.env 已被 gitignore，绝不提交）
 Copy-Item .env.example .env
@@ -96,11 +107,21 @@ cmd /c scripts\mvn21.cmd -B -DskipTests package
 ## 六、测试
 
 ```powershell
-cmd /c scripts\mvn21.cmd -B test          # 全仓：5 个模块 137 个用例
+cmd /c scripts\mvn21.cmd -B test          # 全仓后端：5 个模块 204 个用例
 cmd /c scripts\mvn21.cmd -B -pl ad-platform -am test   # 只跑某个模块
+npm --prefix web run test:unit            # 前端：4 个应用 47 个用例（Vitest + jsdom）
 ```
 
 测试策略：纯函数用真单测（打分公式、计费规则、状态机、JWT/签名）；跨站调用用 JDK 内置 `HttpServer` 起桩服务 + `@DynamicPropertySource` 注入地址；降级路径用不可达地址（`http://127.0.0.1:1`）验证；数据库相关用例打 `@Tag("db")`。
+
+### 投放应答语义（v1.1 定稿，按这个理解代码）
+
+- **投放 = 对媒体请求的应答**：素材/出价/预算/排期在电商站提交，归平台审核；**投到哪个位、投给谁**由广告主在平台自助配置（`slot_codes` + `target_json`），保存即生效、**不需要重新审核**。
+- **每条广告可投多个站点，但每个站点至多 1 个广告位**（后端 `PlacementService` 校验，前端按站点单选先拦）。
+- **没配置的广告位，任何路径都不会出现该广告**，包括兜底路径；位被媒体关闭时不顶替、返回占位素材。
+- 相关性（`match`，默认门槛 `adput.platform.min-match=0.3`，可用 `ADPUT_MIN_MATCH` 覆盖）是**门槛**不是排序项：不过门槛的广告不参投，直接走兜底。
+- 单次请求返回条数 = 该广告位的 `capacity`（默认 1），排序见打分公式 `score = 100 × (0.6·match + 0.2·bidNorm + 0.2·ctrNorm)`。
+- **占位素材（`fallback=true`）不上报、不计费**；计费只认真实曝光/点击事件。
 
 ## 七、主要接口
 
@@ -111,10 +132,22 @@ cmd /c scripts\mvn21.cmd -B -pl ad-platform -am test   # 只跑某个模块
 | API-05/06 | `/openapi/interest/**` | 兴趣档案查询与人工修正 |
 | API-07 | `POST /openapi/ad/submit` | 广告提交/驳回重投 |
 | API-08 | `POST /openapi/ad/audit` | 审核通过/驳回 |
-| API-09 | `GET /openapi/ad/serve` | 投放：召回 + 打分 + TopN + 兜底 |
+| API-09 | `GET /openapi/ad/serve` | 投放：按位过滤 → 相关性门槛 → 打分 TopN（条数 = 该位 `capacity`），空则返回占位素材 |
 | API-10 | `POST /openapi/ad/event/batch` | 曝光/点击批量上报（幂等 + 计费） |
 | API-11 | `GET /openapi/stat/ad/{adId}` | 广告效果（按日，缺失补 0） |
 | API-12 | `GET /openapi/settlement/daily` | 媒体日结单 |
+| API-PA1 | `GET /api/advertiser/ad/page` | 广告主：我的广告分页（只返回本会员） |
+| API-PA2 | `PUT /api/advertiser/ad/{adId}/placement` | 广告主：投放应答规则（`slotCodes[]` + `target`），不重审 |
+| API-PA3 | `POST /api/advertiser/ad/offline` | 广告主：下线自己的广告 |
+| API-PA4 | `GET /api/advertiser/stat` | 广告主：按站点拆分的曝光/点击/消耗/邀请/未填充 |
+| API-PA5 | `PUT /api/advertiser/ad/{adId}` | 广告主：改被驳回广告的内容并重投 |
+| API-PA6 | `GET /api/advertiser/slots` | 广告主：可选广告位目录（按站点分组用） |
+| API-PB1 | `GET /api/publisher/slots` | 媒体：我的广告位（含 `capacity` / `status`） |
+| API-PB2 | `PUT /api/publisher/slots/{slotCode}/status` | 媒体：启停自己的广告位（跨站点位 40301） |
+| API-PB3 | `GET /api/publisher/stat` | 媒体：按广告位/日期的曝光、点击、请求数、未填充率 |
+| API-PB4 | `GET /api/publisher/settlement` | 媒体：本站结算单（按日） |
+
+`/api/**` 走 JWT（`Authorization: Bearer`，`@RequireRole` 按角色限权，数据范围再按 JWT 里的 `memberId` 收窄）。
 
 跨站接口统一要求 `X-Site-Code / X-Ts / X-Nonce / X-Sign`（可选 `X-Uid`），签名算法 `Base64URL(HMAC_SHA256(secret, siteCode|uid|ts|nonce))`，时间窗 ±300 秒，nonce 由 `api_nonce` 唯一键防重放。
 
@@ -134,11 +167,20 @@ cmd /c scripts\mvn21.cmd -B -pl ad-platform -am test   # 只跑某个模块
 ```
 ad-common/      跨站契约（无业务逻辑、无数据访问）
 ad-platform/    广告平台
+  └ com/adput/platform/
+      advertiser/   广告主工作台（Controller/Service/Mapper/View，/api/advertiser/**）
+      publisher/    媒体工作台（Controller/Service/Mapper/View，/api/publisher/**）
+      ad/           广告与广告位、投放位置校验（PlacementService / SlotCodesParser）
+      match/        召回 RecallService、打分 MatchService、兜底 FallbackService、投放 AdServeController
 ad-mall/        电商站
 ad-media-news/  新闻媒体站
 ad-media-video/ 短视频媒体站
-deploy/sql/     4 个库的 DDL 与种子数据
-scripts/        初始化、校验、构建包装脚本
+web/            四个 Vue3 前端（npm workspaces，根目录跑一次 test:unit 全测）
+  └ platform-web/src/
+      views/advertiser/  我的广告 / 投放配置 / 我的数据
+      views/publisher/   我的广告位 / 我的数据 / 结算单
+deploy/sql/     5 个库脚本 + v1.1 迁移（05-v1.1.sql，幂等）+ 种子（90-seed.sql）
+scripts/        初始化、校验、构建、起停、e2e、隔离自检脚本
 docs/           设计文档与计划（本地留存，不纳入版本库）
 ```
 
@@ -155,12 +197,13 @@ docs/           设计文档与计划（本地留存，不纳入版本库）
 
 ```powershell
 scripts\start-all.cmd        # 起 4 个服务（platform 先），等到 8080~8083 全部可连
-scripts\e2e.cmd              # SC-01~SC-10 端到端业务闭环，全绿输出 E2E_PASSED
+scripts\e2e.cmd              # SC-01~SC-15 端到端业务闭环，全绿输出 E2E_PASSED
 scripts\check-isolation.cmd  # NFR-07 站点隔离静态自检
 scripts\bench.cmd            # NFR-01 投放接口冒烟（200 请求）
 scripts\stop-all.cmd         # 停服
 ```
 
-实测（2026-12-12）：`E2E_PASSED (SC-01..SC-10)`、`ISOLATION_CHECK_PASSED`、
-`ok=200/200 ... throughput=65.1 req/s`。部署细节、启动顺序、IDEA 配置与常见问题见本地
+实测（2026-12-14，v1.1 收尾）：后端 `Tests run: 204`（14/27/124/20/19）、前端 `47 passed`、
+`E2E_PASSED (SC-01..SC-15)`（连续两次实跑）、`ISOLATION_CHECK_PASSED`、
+`ok=200/200 failed=0 elapsed=1.98s throughput=100.8 req/s`。部署细节、启动顺序、IDEA 配置与常见问题见本地
 `docs/部署手册.md`（不纳入版本库）。
