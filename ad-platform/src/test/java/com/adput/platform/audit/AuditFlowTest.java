@@ -25,8 +25,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class AuditFlowTest {
 
-    private static final String PLATFORM_SITE = "platform";
-    private static final String PLATFORM_SECRET = "platform_secret_dev_change_me";
+    private static final String MALL_SITE = "mall";
+    private static final String MALL_SECRET = "mall_secret_dev_change_me";
     private static final String TARGET = "{\"categoryIds\":[6],\"keywords\":[\"手机\"],"
             + "\"regions\":[\"上海\"],\"hours\":[9,10]}";
 
@@ -39,10 +39,10 @@ class AuditFlowTest {
     private MockHttpServletRequestBuilder signed(MockHttpServletRequestBuilder builder) {
         long ts = System.currentTimeMillis();
         String nonce = UUID.randomUUID().toString();
-        return builder.header("X-Site-Code", PLATFORM_SITE)
+        return builder.header("X-Site-Code", MALL_SITE)
                 .header("X-Ts", String.valueOf(ts))
                 .header("X-Nonce", nonce)
-                .header("X-Sign", SignUtil.sign(PLATFORM_SECRET, PLATFORM_SITE, "", ts, nonce));
+                .header("X-Sign", SignUtil.sign(MALL_SECRET, MALL_SITE, "", ts, nonce));
     }
 
     private String submitBody(Long adId, String bidPrice) {

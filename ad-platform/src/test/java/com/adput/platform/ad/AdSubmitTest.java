@@ -2,6 +2,7 @@ package com.adput.platform.ad;
 
 import com.adput.common.sign.SignUtil;
 import com.adput.platform.ad.mapper.AdMapper;
+import com.adput.platform.ad.model.Ad;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -27,8 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class AdSubmitTest {
 
-    private static final String PLATFORM_SITE = "platform";
-    private static final String PLATFORM_SECRET = "platform_secret_dev_change_me";
+    private static final String MALL_SITE = "mall";
+    private static final String MALL_SECRET = "mall_secret_dev_change_me";
 
     @Autowired
     private MockMvc mockMvc;
@@ -37,18 +38,22 @@ class AdSubmitTest {
     private AdMapper adMapper;
 
     private MockHttpServletRequestBuilder signed(MockHttpServletRequestBuilder builder) {
+        return signedAs(builder, MALL_SITE, MALL_SECRET);
+    }
+
+    private MockHttpServletRequestBuilder signedAs(MockHttpServletRequestBuilder builder, String siteCode, String secret) {
         long ts = System.currentTimeMillis();
         String nonce = UUID.randomUUID().toString();
-        return builder.header("X-Site-Code", PLATFORM_SITE)
+        return builder.header("X-Site-Code", siteCode)
                 .header("X-Ts", String.valueOf(ts))
                 .header("X-Nonce", nonce)
-                .header("X-Sign", SignUtil.sign(PLATFORM_SECRET, PLATFORM_SITE, "", ts, nonce));
+                .header("X-Sign", SignUtil.sign(secret, siteCode, "", ts, nonce));
     }
 
     private String submitBody(String landingUrl, String budget, String targetJson) {
         LocalDateTime start = LocalDateTime.now().minusHours(1);
         LocalDateTime end = LocalDateTime.now().plusDays(7);
-        return "{\"memberId\":2,\"advertiserId\":2,\"title\":\"测试广告" + System.nanoTime() + "\","
+        return "{\"memberId\":999,\"advertiserId\":999,\"title\":\"测试广告" + System.nanoTime() + "\","
                 + "\"description\":\"单测投放\",\"creativeType\":\"IMAGE\","
                 + "\"creativeUrl\":\"https://picsum.photos/seed/t/300/250\","
                 + "\"landingUrl\":\"" + landingUrl + "\",\"billingType\":\"CPM\","
@@ -126,5 +131,70 @@ class AdSubmitTest {
                 .andReturn().getResponse().getContentAsString();
         java.util.List<String> statuses = JsonPath.read(json, "$.data.records[*].status");
         statuses.forEach(s -> assertEquals("ONLINE", s));
+    }
+
+    @Test
+    void submit_请求体伪造会员与广告主_按签名站点盖章() throws Exception {
+        String body = submitBody("http://127.0.0.1:8080/product/1", "500.00", VALID_TARGET);
+        String json = mockMvc.perform(signed(post("/openapi/ad/submit"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        long adId = ((Number) JsonPath.read(json, "$.data.adId")).longValue();
+
+        var ad = adMapper.selectById(adId);
+        assertEquals(2L, ad.getMemberId(), "归属应取签名站点 mall 的会员，而不是请求体里的 999");
+        assertEquals(2L, ad.getAdvertiserId(), "广告主应取该会员下的 ADVERTISER 账号，而不是请求体里的 999");
+    }
+
+    @Test
+    void submit_站点未开通广告主账号_返回40002() throws Exception {
+        String body = submitBody("http://127.0.0.1:8080/product/1", "500.00", VALID_TARGET);
+        mockMvc.perform(signedAs(post("/openapi/ad/submit"), "video", "video_secret_dev_change_me")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40002));
+    }
+
+    @Test
+    void resubmit_他人会员的广告_返回40301() throws Exception {
+        Ad foreign = new Ad();
+        foreign.setMemberId(3L);
+        foreign.setAdvertiserId(0L);
+        foreign.setTitle("他人会员广告" + System.nanoTime());
+        foreign.setDescription("越权重投用");
+        foreign.setCreativeType("IMAGE");
+        foreign.setCreativeUrl("https://picsum.photos/seed/foreign/300/250");
+        foreign.setLandingUrl("http://127.0.0.1:8083/product/1");
+        foreign.setBillingType("CPM");
+        foreign.setBidPrice(new BigDecimal("9.00"));
+        foreign.setBudgetTotal(new BigDecimal("100.00"));
+        foreign.setBudgetRemaining(new BigDecimal("100.00"));
+        foreign.setScheduleStart(LocalDateTime.now().minusHours(1));
+        foreign.setScheduleEnd(LocalDateTime.now().plusDays(3));
+        foreign.setTargetJson("{\"categoryIds\":[],\"keywords\":[],\"regions\":[],\"hours\":[]}");
+        foreign.setStatus("REJECTED");
+        foreign.setImpressions(0L);
+        foreign.setClicks(0L);
+        foreign.setVersion(0);
+        adMapper.insert(foreign);
+        try {
+            LocalDateTime start = LocalDateTime.now().minusHours(1);
+            LocalDateTime end = LocalDateTime.now().plusDays(7);
+            String body = "{\"adId\":" + foreign.getId() + ",\"title\":\"改过的标题\","
+                    + "\"description\":\"越权重投\",\"creativeType\":\"IMAGE\","
+                    + "\"creativeUrl\":\"https://picsum.photos/seed/hack/300/250\","
+                    + "\"landingUrl\":\"http://127.0.0.1:8083/product/1\",\"billingType\":\"CPM\","
+                    + "\"bidPrice\":9.00,\"budgetTotal\":100.00,"
+                    + "\"scheduleStart\":\"" + start + "\",\"scheduleEnd\":\"" + end + "\","
+                    + "\"target\":{\"categoryIds\":[6],\"keywords\":[\"手机\"],"
+                    + "\"regions\":[\"上海\"],\"hours\":[9]}}";
+            mockMvc.perform(signed(post("/openapi/ad/submit"))
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value(40301));
+        } finally {
+            adMapper.deleteById(foreign.getId());
+        }
     }
 }

@@ -6,6 +6,8 @@ import com.adput.common.dto.AdSubmitRequest;
 import com.adput.common.dto.AdSubmitResult;
 import com.adput.common.dto.PageView;
 import com.adput.platform.ad.model.Ad;
+import com.adput.platform.identity.SignatureInterceptor;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -19,14 +21,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdController {
 
     private final AdService adService;
+    private final AdOwnerResolver adOwnerResolver;
 
-    public AdController(AdService adService) {
+    public AdController(AdService adService, AdOwnerResolver adOwnerResolver) {
         this.adService = adService;
+        this.adOwnerResolver = adOwnerResolver;
     }
 
     @PostMapping("/submit")
-    public ApiResult<AdSubmitResult> submit(@RequestBody AdSubmitRequest request) {
-        return ApiResult.ok(adService.submit(request));
+    public ApiResult<AdSubmitResult> submit(HttpServletRequest httpRequest, @RequestBody AdSubmitRequest request) {
+        String siteCode = (String) httpRequest.getAttribute(SignatureInterceptor.ATTR_SITE_CODE);
+        AdOwner owner = adOwnerResolver.resolve(siteCode);
+        return ApiResult.ok(adService.submit(request, owner));
     }
 
     @GetMapping("/page")

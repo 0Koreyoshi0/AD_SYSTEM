@@ -35,14 +35,14 @@ public class AdService {
         this.adMapper = adMapper;
     }
 
-    public AdSubmitResult submit(AdSubmitRequest request) {
+    public AdSubmitResult submit(AdSubmitRequest request, AdOwner owner) {
         validate(request);
         if (request.adId() != null) {
-            return resubmit(request);
+            return resubmit(request, owner);
         }
         Ad ad = new Ad();
-        ad.setMemberId(request.memberId());
-        ad.setAdvertiserId(request.advertiserId() == null ? 0L : request.advertiserId());
+        ad.setMemberId(owner.memberId());
+        ad.setAdvertiserId(owner.advertiserId());
         ad.setTitle(request.title().trim());
         ad.setDescription(request.description());
         ad.setCreativeType(request.creativeType().trim().toUpperCase());
@@ -67,8 +67,11 @@ public class AdService {
      * 重投：只有 REJECTED / OFFLINE 可以再次送审，且必须至少改动一项实质内容。
      * 已消耗的金额不会被重投「充值」掉。
      */
-    private AdSubmitResult resubmit(AdSubmitRequest request) {
+    private AdSubmitResult resubmit(AdSubmitRequest request, AdOwner owner) {
         Ad existing = get(request.adId());
+        if (!owner.memberId().equals(existing.getMemberId())) {
+            throw new BizException(ErrorCode.NO_PERMISSION, "该广告不属于当前站点会员，不能重投");
+        }
         AdStatus current = AdStatus.valueOf(existing.getStatus());
         if (current != AdStatus.REJECTED && current != AdStatus.OFFLINE) {
             throw new BizException(ErrorCode.STATE_CONFLICT, "只有已驳回或已下线的广告可以重投，当前状态：" + current);
