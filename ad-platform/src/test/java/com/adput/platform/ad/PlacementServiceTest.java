@@ -9,6 +9,7 @@ import com.adput.platform.ad.mapper.AdMapper;
 import com.adput.platform.ad.mapper.AdSlotMapper;
 import com.adput.platform.ad.model.Ad;
 import com.adput.platform.ad.model.AdSlot;
+import com.adput.platform.support.SlotAssignmentProbe;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +21,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -44,6 +46,9 @@ class PlacementServiceTest extends AdDbTestSupport {
 
     @Autowired
     private AdSlotMapper adSlotMapper;
+
+    @Autowired
+    private javax.sql.DataSource dataSource;
 
     private Ad newAd(String status, long memberId) {
         Ad ad = new Ad();
@@ -142,13 +147,32 @@ class PlacementServiceTest extends AdDbTestSupport {
     }
 
     @Test
-    void setPlacement_广告位列表为空_返回40002() {
+    void setPlacement_广告位列表为空_按自动分配保存() {
         Ad ad = newAd("ONLINE", MALL_MEMBER_ID);
         try {
-            BizException e = assertThrows(BizException.class,
-                    () -> placementService.setPlacement(ad.getId(), MALL_MEMBER_ID, OPERATOR_ID,
-                            List.of(), null));
-            assertEquals(ErrorCode.BIZ_RULE, e.errorCode(), "至少要选一个广告位，否则这条广告永远不投");
+            // 先手工配一个位，再清空：必须真的把 slot_codes 落成 NULL（updateById 忽略 null 会留旧值）
+            placementService.setPlacement(ad.getId(), MALL_MEMBER_ID, OPERATOR_ID,
+                    List.of("news_banner"), null);
+            placementService.setPlacement(ad.getId(), MALL_MEMBER_ID, OPERATOR_ID,
+                    List.of(), null);
+            Ad saved = adMapper.selectById(ad.getId());
+            assertNull(saved.getSlotCodes(),
+                    "不选投放位 = 任意站点任意广告位，落库为空（由平台现场分配）");
+            assertNotNull(saved.getPlacementAt(), "规则变更仍要记录时间");
+        } finally {
+            adMapper.deleteById(ad.getId());
+        }
+    }
+
+    @Test
+    void setPlacement_改回自动分配_释放旧绑定() {
+        Ad ad = newAd("ONLINE", MALL_MEMBER_ID);
+        SlotAssignmentProbe probe = new SlotAssignmentProbe(dataSource);
+        probe.insertBinding(ad.getId(), 2L, "news_banner", "MATCH");
+        try {
+            placementService.setPlacement(ad.getId(), MALL_MEMBER_ID, OPERATOR_ID, List.of(), null);
+            assertNull(probe.boundSlot(ad.getId(), 2L),
+                    "投放规则变更后旧占位作废，下一次请求按新规则重新分配");
         } finally {
             adMapper.deleteById(ad.getId());
         }

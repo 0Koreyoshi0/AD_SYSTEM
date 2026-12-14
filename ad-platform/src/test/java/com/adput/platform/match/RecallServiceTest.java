@@ -76,13 +76,13 @@ class RecallServiceTest extends AdDbTestSupport {
     }
 
     @Test
-    void recall_完全没配置投放位置_不返回() {
+    void recall_完全没配置投放位置_任意位都召回() {
         Ad ad = newAd("ONLINE", null, "{\"categoryIds\":[],\"keywords\":[],\"regions\":[],\"hours\":[]}");
         try {
-            assertFalse(recallIds("news_banner").contains(ad.getId()),
-                    "没配置投放位置的广告（ONLINE）在任何位都不应出现");
-            assertFalse(recallIds("news_sidebar").contains(ad.getId()),
-                    "没配置投放位置的广告（ONLINE）在任何位都不应出现");
+            assertTrue(recallIds("news_banner").contains(ad.getId()),
+                    "没选投放位 = 任意站点任意广告位，横幅位应召回它");
+            assertTrue(recallIds("news_sidebar").contains(ad.getId()),
+                    "没选投放位 = 任意站点任意广告位，侧边栏位也应召回它");
         } finally {
             adMapper.deleteById(ad.getId());
         }

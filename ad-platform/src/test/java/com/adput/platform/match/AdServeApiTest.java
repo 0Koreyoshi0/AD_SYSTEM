@@ -62,7 +62,9 @@ class AdServeApiTest extends AdDbTestSupport {
     }
 
     private long createOnlineAd(String regions, String hours) {
-        return createAd("{\"categoryIds\":[6],\"keywords\":[\"手机\"],\"regions\":" + regions
+        // 关键词 旗舰机 命中种子画像里的 KEYWORD 标签（0.68），保证定向路径相关性达标；
+        // 只有「手机」的话 U100001 的画像里没有该标签，会掉到兜底路径
+        return createAd("{\"categoryIds\":[6],\"keywords\":[\"手机\",\"旗舰机\"],\"regions\":" + regions
                 + ",\"hours\":" + hours + "}", "news_banner");
     }
 
@@ -159,16 +161,18 @@ class AdServeApiTest extends AdDbTestSupport {
     @Test
     void serve_地域命中才返回() throws Exception {
         long tianjinAd = createOnlineAd("[\"天津\"]", "[]");
-
+        // 带 uid 才走「召回 + 打分」的定向路径：未登录请求按可投池随机，断言不出确定性
         String hit = mockMvc.perform(signed(get("/openapi/ad/serve"))
-                        .param("slotCode", "news_banner").param("region", "天津").param("topN", "50"))
+                        .param("slotCode", "news_banner").param("uid", "U100001")
+                        .param("region", "天津").param("topN", "50"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         List<Integer> hitIds = JsonPath.read(hit, "$.data.ads[*].adId");
-        assertTrue(hitIds.contains((int) tianjinAd), "地域命中应返回该广告");
+        assertTrue(hitIds.contains((int) tianjinAd), "地域命中应返回该广告，实际 " + hitIds);
 
         String miss = mockMvc.perform(signed(get("/openapi/ad/serve"))
-                        .param("slotCode", "news_banner").param("region", "北京").param("topN", "50"))
+                        .param("slotCode", "news_banner").param("uid", "U100001")
+                        .param("region", "北京").param("topN", "50"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         // v1.1：兜底会放宽人群匹配（本位合格池照常投放），所以只在「非兜底」时断言必须排除
@@ -184,16 +188,19 @@ class AdServeApiTest extends AdDbTestSupport {
         int targetHour = (LocalDateTime.now().getHour() + 2) % 24;
         long adId = createOnlineAd("[]", "[" + targetHour + "]");
 
+        // 同上：定向路径需要 uid，未登录是随机填位
         String hit = mockMvc.perform(signed(get("/openapi/ad/serve"))
-                        .param("slotCode", "news_banner").param("hour", String.valueOf(targetHour)).param("topN", "50"))
+                        .param("slotCode", "news_banner").param("uid", "U100001")
+                        .param("hour", String.valueOf(targetHour)).param("topN", "50"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         List<Integer> hitIds = JsonPath.read(hit, "$.data.ads[*].adId");
-        assertTrue(hitIds.contains((int) adId), "时段命中应返回");
+        assertTrue(hitIds.contains((int) adId), "时段命中应返回，实际 " + hitIds);
 
         int otherHour = (targetHour + 1) % 24;
         String miss = mockMvc.perform(signed(get("/openapi/ad/serve"))
-                        .param("slotCode", "news_banner").param("hour", String.valueOf(otherHour)).param("topN", "50"))
+                        .param("slotCode", "news_banner").param("uid", "U100001")
+                        .param("hour", String.valueOf(otherHour)).param("topN", "50"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         // v1.1：兜底会放宽人群匹配（可能在 ads 里返回它），所以只在「非兜底」时断言必须排除

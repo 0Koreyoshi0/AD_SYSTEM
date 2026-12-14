@@ -15,8 +15,9 @@ import java.util.List;
  * 召回：先让 SQL 用「状态 + 排期 + 预算」把候选压到 500 条以内，
  * 再用内存过滤「投放位置 / 地域 / 时段」（JSON 条件不适合在 SQL 里做）。
  *
- * <p>v1.1：投放位置是硬约束——{@code slot_codes} 不含本位的广告一律不召回，
- * 没配置投放位置（NULL/空）等同于「不投任何位」。</p>
+ * <p>投放位置（需求终稿 §1）：广告主不选投放位时 {@code slot_codes} 为空，
+ * 表示「全网任意站点任意广告位」，由平台在请求时现场分配（见 {@link AdServeService}）；
+ * 配置了投放位的广告仍按人工配置投——只投自己列出来的位。</p>
  */
 @Service
 public class RecallService {
@@ -48,13 +49,28 @@ public class RecallService {
         return candidates;
     }
 
-    /** 投放位置匹配：必须显式配置了本位才算命中（未配置 = 不投）。 */
+    /**
+     * 投放位置匹配：
+     * <ul>
+     *   <li>{@code slot_codes} 为空 = 广告主没选投放位 = 任意站点任意位（由平台现场分配）；</li>
+     *   <li>配置了投放位则必须显式包含本位才算命中。</li>
+     * </ul>
+     */
     static boolean placementMatches(Ad ad, String slotCode) {
         if (slotCode == null || slotCode.isBlank()) {
             return false;
         }
-        return SlotCodesParser.parse(ad.getSlotCodes()).stream()
+        List<String> codes = SlotCodesParser.parse(ad.getSlotCodes());
+        if (codes.isEmpty()) {
+            return true;
+        }
+        return codes.stream()
                 .anyMatch(code -> code != null && code.equalsIgnoreCase(slotCode));
+    }
+
+    /** 是否「自动投放」：没选投放位，由平台现场分配，命中后要写绑定表。 */
+    public static boolean autoPlaced(Ad ad) {
+        return SlotCodesParser.parse(ad.getSlotCodes()).isEmpty();
     }
 
     /** regions 为空视为通配；请求没带地域时只有通配广告才算命中。 */

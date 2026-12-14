@@ -112,17 +112,17 @@ class FallbackServiceTest extends AdDbTestSupport {
     }
 
     @Test
-    void pick_没配置本位的广告_不返回() {
+    void pick_没配置本位的广告_进入可投池() {
         Ad unplaced = newAd("ONLINE", new BigDecimal("999.00"), new BigDecimal("500.00"),
                 LocalDateTime.now().minusHours(1), LocalDateTime.now().plusDays(1));
-        Ad patch = new Ad();
-        patch.setId(unplaced.getId());
-        adMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Ad>()
-                .set("slot_codes", null).eq("id", unplaced.getId()));
+        for (Ad ad : List.of(unplaced)) {
+            adMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Ad>()
+                    .set("slot_codes", null).eq("id", ad.getId()));
+        }
         try {
             List<AdServeItem> items = fallbackService.pick("news_banner", 200);
-            assertFalse(items.stream().anyMatch(i -> i.adId() == unplaced.getId()),
-                    "§九第 1 条：没配本位的广告，兜底也不能返回（否则越权投放）");
+            assertTrue(items.stream().anyMatch(i -> i.adId() == unplaced.getId()),
+                    "没选投放位 = 任意站点任意位，兜底池里必须有它（同站占位由绑定表挡）");
         } finally {
             deleteQuietly(unplaced);
         }
