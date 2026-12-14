@@ -26,7 +26,7 @@ public abstract class AdDbTestSupport {
     private static final List<String> TABLES = List.of(
             "advertiser_ad", "ad_event", "ad_request_log", "ad_stat_daily",
             "budget_ledger", "settlement_daily", "ad_audit_log", "api_nonce",
-            "ad_slot_assignment",
+            "ad_slot_assignment", "ad_slot",
             "member", "media_site", "sys_user", "user_interest", "user_profile", "behavior_log");
 
     private final Map<String, Long> baseline = new HashMap<>();
