@@ -144,6 +144,8 @@ class AdServeApiTest extends AdDbTestSupport {
         slot.setFloorPrice(BigDecimal.ZERO);
         slot.setStatus(1);
         adSlotMapper.insert(slot);
+        // 演示库里的在线广告也会参投，先临时下线，保证本用例的候选唯一
+        List<Ad> others = offlineOtherAds();
         // 无定向广告：match 固定 0.3，刚好达到门槛
         long candidate = createAd("{\"categoryIds\":[],\"keywords\":[],\"regions\":[],\"hours\":[]}",
                 slot.getSlotCode());
@@ -156,6 +158,7 @@ class AdServeApiTest extends AdDbTestSupport {
             assertFalse((Boolean) JsonPath.read(json, "$.data.fallback"), "达到门槛不应走兜底");
             assertTrue(ids.contains((int) candidate), "达到门槛的广告应被投放，实际 " + ids);
         } finally {
+            restoreAds(others);
             adMapper.deleteById(candidate);
             adSlotMapper.deleteById(slot.getId());
         }
@@ -163,54 +166,65 @@ class AdServeApiTest extends AdDbTestSupport {
 
     @Test
     void serve_地域命中才返回() throws Exception {
+        List<Ad> others = offlineOtherAds();
         long tianjinAd = createOnlineAd("[\"天津\"]", "[]");
-        // 带 uid 才走「召回 + 打分」的定向路径：未登录请求按可投池随机，断言不出确定性
-        String hit = mockMvc.perform(signed(get("/openapi/ad/serve"))
-                        .param("slotCode", "news_banner").param("uid", "U100001")
-                        .param("region", "天津").param("topN", "50"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        List<Integer> hitIds = JsonPath.read(hit, "$.data.ads[*].adId");
-        assertTrue(hitIds.contains((int) tianjinAd), "地域命中应返回该广告，实际 " + hitIds);
+        try {
+            // 带 uid 才走「召回 + 打分」的定向路径：未登录请求按可投池随机，断言不出确定性
+            String hit = mockMvc.perform(signed(get("/openapi/ad/serve"))
+                            .param("slotCode", "news_banner").param("uid", "U100001")
+                            .param("region", "天津").param("topN", "50"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            List<Integer> hitIds = JsonPath.read(hit, "$.data.ads[*].adId");
+            assertTrue(hitIds.contains((int) tianjinAd), "地域命中应返回该广告，实际 " + hitIds);
 
-        String miss = mockMvc.perform(signed(get("/openapi/ad/serve"))
-                        .param("slotCode", "news_banner").param("uid", "U100001")
-                        .param("region", "北京").param("topN", "50"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        // v1.1：兜底会放宽人群匹配（本位合格池照常投放），所以只在「非兜底」时断言必须排除
-        boolean missFallback = (Boolean) JsonPath.read(miss, "$.data.fallback");
-        if (!missFallback) {
-            List<Integer> missIds = JsonPath.read(miss, "$.data.ads[*].adId");
-            assertFalse(missIds.contains((int) tianjinAd), "非兜底路径下地域不命中必须排除");
+            String miss = mockMvc.perform(signed(get("/openapi/ad/serve"))
+                            .param("slotCode", "news_banner").param("uid", "U100001")
+                            .param("region", "北京").param("topN", "50"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            // v1.1：兜底会放宽人群匹配（本位合格池照常投放），所以只在「非兜底」时断言必须排除
+            boolean missFallback = (Boolean) JsonPath.read(miss, "$.data.fallback");
+            if (!missFallback) {
+                List<Integer> missIds = JsonPath.read(miss, "$.data.ads[*].adId");
+                assertFalse(missIds.contains((int) tianjinAd), "非兜底路径下地域不命中必须排除");
+            }
+        } finally {
+            restoreAds(others);
+            adMapper.deleteById(tianjinAd);
         }
     }
 
     @Test
     void serve_时段命中才返回() throws Exception {
         int targetHour = (LocalDateTime.now().getHour() + 2) % 24;
+        List<Ad> others = offlineOtherAds();
         long adId = createOnlineAd("[]", "[" + targetHour + "]");
+        try {
+            // 同上：定向路径需要 uid，未登录是随机填位
+            String hit = mockMvc.perform(signed(get("/openapi/ad/serve"))
+                            .param("slotCode", "news_banner").param("uid", "U100001")
+                            .param("hour", String.valueOf(targetHour)).param("topN", "50"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            List<Integer> hitIds = JsonPath.read(hit, "$.data.ads[*].adId");
+            assertTrue(hitIds.contains((int) adId), "时段命中应返回，实际 " + hitIds);
 
-        // 同上：定向路径需要 uid，未登录是随机填位
-        String hit = mockMvc.perform(signed(get("/openapi/ad/serve"))
-                        .param("slotCode", "news_banner").param("uid", "U100001")
-                        .param("hour", String.valueOf(targetHour)).param("topN", "50"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        List<Integer> hitIds = JsonPath.read(hit, "$.data.ads[*].adId");
-        assertTrue(hitIds.contains((int) adId), "时段命中应返回，实际 " + hitIds);
-
-        int otherHour = (targetHour + 1) % 24;
-        String miss = mockMvc.perform(signed(get("/openapi/ad/serve"))
-                        .param("slotCode", "news_banner").param("uid", "U100001")
-                        .param("hour", String.valueOf(otherHour)).param("topN", "50"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        // v1.1：兜底会放宽人群匹配（可能在 ads 里返回它），所以只在「非兜底」时断言必须排除
-        boolean fallback = (Boolean) JsonPath.read(miss, "$.data.fallback");
-        if (!fallback) {
-            List<Integer> missIds = JsonPath.read(miss, "$.data.ads[*].adId");
-            assertFalse(missIds.contains((int) adId), "非兜底路径下时段不命中必须排除");
+            int otherHour = (targetHour + 1) % 24;
+            String miss = mockMvc.perform(signed(get("/openapi/ad/serve"))
+                            .param("slotCode", "news_banner").param("uid", "U100001")
+                            .param("hour", String.valueOf(otherHour)).param("topN", "50"))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            // v1.1：兜底会放宽人群匹配（可能在 ads 里返回它），所以只在「非兜底」时断言必须排除
+            boolean fallback = (Boolean) JsonPath.read(miss, "$.data.fallback");
+            if (!fallback) {
+                List<Integer> missIds = JsonPath.read(miss, "$.data.ads[*].adId");
+                assertFalse(missIds.contains((int) adId), "非兜底路径下时段不命中必须排除");
+            }
+        } finally {
+            restoreAds(others);
+            adMapper.deleteById(adId);
         }
     }
 
