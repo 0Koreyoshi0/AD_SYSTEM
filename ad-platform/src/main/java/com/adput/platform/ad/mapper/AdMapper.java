@@ -23,4 +23,14 @@ public interface AdMapper extends BaseMapper<Ad> {
     @Update("UPDATE advertiser_ad SET budget_remaining = budget_remaining - #{amount}, version = version + 1 "
             + "WHERE id = #{id} AND budget_remaining >= #{amount}")
     int deductBudget(@Param("id") Long id, @Param("amount") BigDecimal amount);
+
+    /**
+     * 事件计数累加（v1.1 FR-P20）：曝光/点击只做加法，供 CTR 分项与广告主/媒体报表使用。
+     * 不参与扣费判断，重复事件由入口幂等挡掉，不会重复累加。
+     */
+    @Update("UPDATE advertiser_ad SET impressions = impressions + #{impressions}, "
+            + "clicks = clicks + #{clicks}, version = version + 1 WHERE id = #{id}")
+    int incrementCounters(@Param("id") Long id,
+                          @Param("impressions") long impressions,
+                          @Param("clicks") long clicks);
 }

@@ -91,6 +91,9 @@ public class EventService {
                 continue;
             }
             accepted++;
+            // v1.1 FR-P20：先累加计数（曝光/点击都要算，哪怕频次闸挡掉了计费），再走计费
+            boolean impression = eventType == EventType.IMPRESSION;
+            adMapper.incrementCounters(item.adId(), impression ? 1L : 0L, impression ? 0L : 1L);
             if (!frequencyGuard.allow(item.uid(), item.adId(), eventType, item.sessionId())) {
                 continue;
             }

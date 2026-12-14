@@ -1,6 +1,7 @@
 package com.adput.platform.billing;
 
 import com.adput.common.sign.SignUtil;
+import com.adput.platform.ad.mapper.AdMapper;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,9 @@ class EventIngestTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private AdMapper adMapper;
+
     private MockHttpServletRequestBuilder signedPost(String body) {
         long ts = System.currentTimeMillis();
         String nonce = UUID.randomUUID().toString();
@@ -51,8 +55,13 @@ class EventIngestTest {
     }
 
     private static String eventJson(String eventId, String sessionId, LocalDateTime occurredAt) {
-        return "{\"eventId\":\"" + eventId + "\",\"adId\":1,\"slotId\":1,\"uid\":\"U100001\","
-                + "\"eventType\":\"IMPRESSION\",\"requestId\":\"req-1\",\"sessionId\":\"" + sessionId + "\","
+        return eventJson(eventId, 1L, "IMPRESSION", sessionId, occurredAt);
+    }
+
+    private static String eventJson(String eventId, long adId, String eventType, String sessionId,
+                                    LocalDateTime occurredAt) {
+        return "{\"eventId\":\"" + eventId + "\",\"adId\":" + adId + ",\"slotId\":1,\"uid\":\"U100001\","
+                + "\"eventType\":\"" + eventType + "\",\"requestId\":\"req-1\",\"sessionId\":\"" + sessionId + "\","
                 + "\"occurredAt\":\"" + occurredAt + "\"}";
     }
 
@@ -135,5 +144,34 @@ class EventIngestTest {
         assertEquals(1, ((Number) JsonPath.read(json, "$.data.rejected")).intValue());
         assertTrue(java.math.BigDecimal.ZERO.compareTo(
                 new java.math.BigDecimal(JsonPath.read(json, "$.data.totalCost").toString())) == 0);
+    }
+
+    @Test
+    void ingest_曝光事件_广告累计曝光加1() throws Exception {
+        long before = adMapper.selectById(1L).getImpressions();
+        call(batch(eventJson("evt-imp-" + UUID.randomUUID(), 1L, "IMPRESSION",
+                "s-imp-" + UUID.randomUUID(), LocalDateTime.now())));
+        assertEquals(before + 1, adMapper.selectById(1L).getImpressions(),
+                "曝光事件要累加到 advertiser_ad.impressions，否则 CTR 分项恒为 0.01");
+    }
+
+    @Test
+    void ingest_点击事件_广告累计点击加1() throws Exception {
+        long before = adMapper.selectById(1L).getClicks();
+        call(batch(eventJson("evt-clk-" + UUID.randomUUID(), 1L, "CLICK",
+                "s-clk-" + UUID.randomUUID(), LocalDateTime.now())));
+        assertEquals(before + 1, adMapper.selectById(1L).getClicks(),
+                "点击事件要累加到 advertiser_ad.clicks");
+    }
+
+    @Test
+    void ingest_重复eventId_累计不重复增加() throws Exception {
+        String eventId = "evt-dup-count-" + UUID.randomUUID();
+        String session = "s-dup-count-" + UUID.randomUUID();
+        long before = adMapper.selectById(1L).getImpressions();
+        call(batch(eventJson(eventId, 1L, "IMPRESSION", session, LocalDateTime.now())));
+        call(batch(eventJson(eventId, 1L, "IMPRESSION", session, LocalDateTime.now())));
+        assertEquals(before + 1, adMapper.selectById(1L).getImpressions(),
+                "重复 eventId 不能重复累加曝光");
     }
 }
