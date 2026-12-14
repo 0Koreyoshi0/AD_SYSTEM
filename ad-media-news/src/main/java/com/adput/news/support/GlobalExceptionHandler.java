@@ -29,6 +29,12 @@ public class GlobalExceptionHandler {
                 .body(ApiResult.fail(ErrorCode.NOT_FOUND, "接口不存在：" + e.getResourcePath()));
     }
 
+    /** 请求体不是合法 JSON 属于调用方问题：400 + 40001，别混成「系统内部错误」。 */
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResult<Void>> onUnreadableBody(
+            org.springframework.http.converter.HttpMessageNotReadableException e) {
+        return ResponseEntity.badRequest().body(ApiResult.fail(ErrorCode.PARAM_INVALID, "请求体不是合法 JSON"));
+    }
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResult<Void>> onOther(Exception e) {
         log.error("未处理异常", e);
