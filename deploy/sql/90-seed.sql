@@ -12,18 +12,23 @@ INSERT IGNORE INTO member (id, member_code, member_name, member_type, contact, a
 INSERT IGNORE INTO sys_user (id, member_id, username, password_hash, display_name, role) VALUES
 (1, 1, 'admin',       '$2a$10$ppHBk1Dr6Qg3o0hZKEzpx.9bYlTONFOYyUG1l/R4ZauAuLnnTcemG', '系统管理员',   'ADMIN'),
 (2, 2, 'advertiser1', '$2a$10$ppHBk1Dr6Qg3o0hZKEzpx.9bYlTONFOYyUG1l/R4ZauAuLnnTcemG', '优选商城投放', 'ADVERTISER'),
-(3, 3, 'publisher1',  '$2a$10$ppHBk1Dr6Qg3o0hZKEzpx.9bYlTONFOYyUG1l/R4ZauAuLnnTcemG', '今日快讯主编', 'PUBLISHER');
+(3, 3, 'publisher1',  '$2a$10$ppHBk1Dr6Qg3o0hZKEzpx.9bYlTONFOYyUG1l/R4ZauAuLnnTcemG', '今日快讯主编', 'PUBLISHER'),
+(4, 4, 'publisher2',  '$2a$10$ppHBk1Dr6Qg3o0hZKEzpx.9bYlTONFOYyUG1l/R4ZauAuLnnTcemG', '闪影视频主编', 'PUBLISHER');
 
 INSERT IGNORE INTO media_site (id, member_id, site_code, site_name, site_url) VALUES
 (1, 2, 'mall',  '优选商城', 'http://127.0.0.1:8080'),
 (2, 3, 'news',  '今日快讯', 'http://127.0.0.1:8082'),
 (3, 4, 'video', '闪影视频', 'http://127.0.0.1:8083');
 
-INSERT IGNORE INTO ad_slot (id, media_site_id, slot_code, slot_name, page_type, form, width, height, billing_default, floor_price) VALUES
-(1, 2, 'news_banner',   '新闻首页横幅',   'home',   'BANNER',     728, 90,  'CPM', 5.0000),
-(2, 2, 'news_sidebar',  '新闻详情侧边栏', 'detail', 'SIDEBAR',    300, 250, 'CPM', 3.0000),
-(3, 3, 'video_preroll', '视频前贴片',     'feed',   'FEED_VIDEO', 640, 360, 'CPM', 8.0000),
-(4, 3, 'video_feed',    '视频信息流',     'feed',   'FEED_VIDEO', 640, 360, 'CPC', 0.5000);
+INSERT IGNORE INTO ad_slot (id, media_site_id, slot_code, slot_name, page_type, form, width, height,
+                            billing_default, capacity, floor_price, status) VALUES
+(1, 2, 'news_banner',   '新闻首页横幅',   'home',   'BANNER',     728, 90,  'CPM', 1, 5.0000, 1),
+(2, 2, 'news_sidebar',  '新闻详情侧边栏', 'detail', 'SIDEBAR',    300, 250, 'CPM', 1, 3.0000, 1),
+(3, 3, 'video_preroll', '视频前贴片',     'feed',   'FEED_VIDEO', 640, 360, 'CPM', 1, 8.0000, 1),
+(4, 3, 'video_feed',    '视频信息流',     'feed',   'FEED_VIDEO', 640, 360, 'CPC', 1, 0.5000, 1);
+
+-- v1.1：广告位容量/开关（老库只补默认值，不覆盖媒体自己改过的状态）
+UPDATE ad_slot SET capacity = 1 WHERE capacity IS NULL OR capacity <= 0;
 
 INSERT IGNORE INTO user_profile (id, uid, nickname, source_site) VALUES
 (1, 'U100001', '数码控小林', 'mall'),
@@ -41,19 +46,25 @@ INSERT IGNORE INTO user_interest (id, uid, tag_type, tag_value, weight, last_act
 INSERT IGNORE INTO advertiser_ad
 (id, member_id, advertiser_id, title, description, creative_type, creative_url, landing_url,
  billing_type, bid_price, budget_total, budget_remaining, schedule_start, schedule_end,
- target_json, status, impressions, clicks) VALUES
+ target_json, slot_codes, status, impressions, clicks) VALUES
 (1, 2, 2, '旗舰手机限时直降 800', '数码专场，旗舰机型现货', 'IMAGE',
  'https://picsum.photos/seed/ad1/728/90', 'http://127.0.0.1:8080/product/1',
  'CPM', 12.5000, 1000.0000, 1000.0000, '2026-01-01 00:00:00', '2026-12-31 23:59:59',
- '{"categoryIds":[1,4,5],"keywords":["手机","旗舰机","笔记本"]}', 'ONLINE', 0, 0),
+ '{"categoryIds":[1,4,5],"keywords":["手机","旗舰机","笔记本"]}', '["news_banner","video_feed"]', 'ONLINE', 0, 0),
 (2, 2, 2, '夏季连衣裙 5 折', '当季新品，满 299 减 50', 'IMAGE',
  'https://picsum.photos/seed/ad2/300/250', 'http://127.0.0.1:8080/product/4',
  'CPC', 1.2000, 500.0000, 500.0000, '2026-01-01 00:00:00', '2026-12-31 23:59:59',
- '{"categoryIds":[2,7],"keywords":["连衣裙","女装"]}', 'ONLINE', 0, 0),
+ '{"categoryIds":[2,7],"keywords":["连衣裙","女装"]}', '["news_sidebar"]', 'ONLINE', 0, 0),
 (3, 2, 2, '秋季新品预告（待审核）', '预热广告位，走完整审核流程演示', 'IMAGE',
  'https://picsum.photos/seed/ad3/640/360', 'http://127.0.0.1:8080/product/2',
  'CPM', 6.0000, 300.0000, 300.0000, '2026-01-01 00:00:00', '2026-12-31 23:59:59',
- '{"categoryIds":[1,5],"keywords":["笔记本"]}', 'DRAFT', 0, 0);
+ '{"categoryIds":[1,5],"keywords":["笔记本"]}', NULL, 'DRAFT', 0, 0);
+
+-- v1.1：老库回填投放位置（只补空值，不覆盖广告主自己配过的规则）
+UPDATE advertiser_ad SET slot_codes = '["news_banner","video_feed"]'
+ WHERE slot_codes IS NULL AND title = '旗舰手机限时直降 800';
+UPDATE advertiser_ad SET slot_codes = '["news_sidebar"]'
+ WHERE slot_codes IS NULL AND title = '夏季连衣裙 5 折';
 
 USE ad_mall;
 

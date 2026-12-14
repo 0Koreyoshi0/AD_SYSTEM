@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -99,12 +100,17 @@ class AdSubmitTest {
     }
 
     @Test
-    void submit_定向四维全空_返回40002() throws Exception {
+    void submit_不带定向条件_提交成功() throws Exception {
+        // v1.1：提交只管素材/出价/预算/排期，人群定向与投放位置在「投放应答规则」里配
         String emptyTarget = "{\"categoryIds\":[],\"keywords\":[],\"regions\":[],\"hours\":[]}";
         String body = submitBody("http://127.0.0.1:8080/product/1", "500.00", emptyTarget);
-        mockMvc.perform(signed(post("/openapi/ad/submit")).contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(40002));
+        String json = mockMvc.perform(signed(post("/openapi/ad/submit"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andReturn().getResponse().getContentAsString();
+        long adId = ((Number) JsonPath.read(json, "$.data.adId")).longValue();
+        assertTrue(adId > 0, "没有定向条件也应能提交，等待广告主后配投放位置");
     }
 
     @Test

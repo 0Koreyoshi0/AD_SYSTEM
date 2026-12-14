@@ -54,7 +54,7 @@ public class AdService {
         ad.setBudgetRemaining(request.budgetTotal());
         ad.setScheduleStart(request.scheduleStart());
         ad.setScheduleEnd(request.scheduleEnd());
-        ad.setTargetJson(TargetParser.toJson(request.target()));
+        ad.setTargetJson(targetJsonOf(request.target()));
         ad.setStatus(AdStatus.AUDITING.name());
         ad.setImpressions(0L);
         ad.setClicks(0L);
@@ -80,7 +80,7 @@ public class AdService {
             throw new BizException(ErrorCode.STATE_CONFLICT, "非法状态流转：" + current + " → AUDITING");
         }
         boolean changed = !existing.getCreativeUrl().equals(request.creativeUrl().trim())
-                || !request.target().equals(TargetParser.parse(existing.getTargetJson()))
+                || !sameTarget(request.target(), TargetParser.parse(existing.getTargetJson()))
                 || existing.getBidPrice().compareTo(request.bidPrice()) != 0
                 || existing.getBudgetTotal().compareTo(request.budgetTotal()) != 0;
         if (!changed) {
@@ -194,10 +194,18 @@ public class AdService {
         }
         requireHttpUrl(request.creativeUrl(), "creativeUrl");
         requireHttpUrl(request.landingUrl(), "landingUrl");
-        AdTarget target = request.target();
-        if (target == null || target.isEmpty()) {
-            throw new BizException(ErrorCode.BIZ_RULE, "定向条件不能四维全空");
+    }
+
+    /** v1.1：定向可以为空（提交只管素材/出价/预算/排期），空定向落库为 NULL。 */
+    private static String targetJsonOf(AdTarget target) {
+        return target == null || target.isEmpty() ? null : TargetParser.toJson(target);
+    }
+
+    private static boolean sameTarget(AdTarget left, AdTarget right) {
+        if (left == null || left.isEmpty()) {
+            return right == null || right.isEmpty();
         }
+        return left.equals(right);
     }
 
     /** 只接受 http/https，挡掉 javascript:/data: 这类 XSS 载体。 */
