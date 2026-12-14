@@ -1,4 +1,4 @@
-# Static isolation check (NFR-07): each site has its own database and never reads another one.
+﻿# Static isolation check (NFR-07): each site has its own database and never reads another one.
 #
 #   1. no cross-schema SQL in Java string literals (FROM/JOIN/INTO/UPDATE ad_xxx.)
 #   2. exactly one spring.datasource.url per application
@@ -64,7 +64,8 @@ $scriptMap = @(
     @{ file = '01-ad_platform.sql'; schema = 'ad_platform' },
     @{ file = '02-ad_mall.sql';     schema = 'ad_mall' },
     @{ file = '03-ad_news.sql';     schema = 'ad_news' },
-    @{ file = '04-ad_video.sql';    schema = 'ad_video' }
+    @{ file = '04-ad_video.sql';    schema = 'ad_video' },
+    @{ file = '05-v1.1.sql';        schema = 'ad_platform' }
 )
 foreach ($m in $scriptMap) {
     $path = Join-Path $root ("deploy\sql\" + $m.file)

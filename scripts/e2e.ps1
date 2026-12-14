@@ -108,7 +108,8 @@ $adBody = @{
     creativeUrl   = 'https://picsum.photos/seed/e2ead/300/250'
     landingUrl    = "$mall/product/$productId"
     billingType   = 'CPC'
-    bidPrice      = 50.00
+    # 出价要压过种子广告（12.5），但不能高到一次 CPC 点击就把 100 元预算打光
+    bidPrice      = [double](20 + ([DateTimeOffset]::Now.ToUnixTimeSeconds() % 60))
     budgetTotal   = 100.00
     scheduleStart = $now.AddMinutes(-5).ToString('yyyy-MM-ddTHH:mm:ss')
     scheduleEnd   = $now.AddDays(7).ToString('yyyy-MM-ddTHH:mm:ss')
@@ -262,6 +263,12 @@ $backNews = Invoke-Json -Method 'PUT' -Url "$platform/api/advertiser/ad/$platfor
 $newsServe2 = Get-ServeIds 'news_banner'
 Check 'placement.back' ($backNews.json.code -eq 0 -and ($newsServe2.ids -contains $platformAdId)) `
     ("placeCode=$($backNews.json.code) news_banner_ids=$($newsServe2.ids -join ',') fallback=$($newsServe2.fallback)")
+# 广告主自己下线后，该位立即不再返回它（也顺手把本轮产物收干净）
+$offline = Invoke-Json -Method 'POST' -Url "$platform/api/advertiser/ad/offline" `
+    -Headers $advertiserHeaders -Body @{ adId = $platformAdId }
+$newsServe3 = Get-ServeIds 'news_banner'
+Check 'advertiser.offline' ($offline.json.code -eq 0 -and -not ($newsServe3.ids -contains $platformAdId)) `
+    ("offlineCode=$($offline.json.code) news_banner_ids=$($newsServe3.ids -join ',')")
 
 # ---------- SC-14 媒体启停广告位（v1.1） ----------
 Step 'SC-14' '媒体登录平台启停自己的广告位'
