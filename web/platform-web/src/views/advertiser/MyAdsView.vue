@@ -73,7 +73,7 @@ onMounted(load)
         <el-table-column label="投放位置" min-width="180">
           <template #default="{ row }">
             <el-tag v-for="code in row.slotCodes" :key="code" size="small" class="slot-tag">{{ code }}</el-tag>
-            <span v-if="!row.slotCodes || row.slotCodes.length === 0" class="muted">未配置（不会投放）</span>
+            <span v-if="!row.slotCodes || row.slotCodes.length === 0" class="muted">默认</span>
           </template>
         </el-table-column>
         <el-table-column label="驳回原因" min-width="140">
