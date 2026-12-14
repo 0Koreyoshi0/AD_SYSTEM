@@ -30,5 +30,6 @@ adput:
     platform-base-url: ${PLATFORM_BASE_URL:http://127.0.0.1:8081}
     jwt-secret: ${VIDEO_JWT_SECRET:video_jwt_secret_dev_change_me_0123456789}
     jwt-ttl-millis: 28800000
-    cache-ttl-millis: 30000
+    cache-ttl-millis: 5000
+    # 5 秒：刚上报行为后刷新页面就能换广告（原 30 秒太钝）
     cache-capacity: 1000

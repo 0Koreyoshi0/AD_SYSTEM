@@ -173,13 +173,17 @@ public class AdServeService {
         return "候选都已在其它广告位占位，走兜底";
     }
 
-    /** 无 UID 或档案不存在都按「无兴趣」处理，不影响出广告。 */
+    /**
+     * 投放打分专用标签：用「长期画像 + 最近活跃放大」的口径，
+     * 这样用户刚看过的类目能立刻参投，不必等长期权重累积。
+     * 兴趣视图（/api/interest/**）仍展示长期权重，两者口径不同。
+     */
     private List<InterestTag> tagsOf(String uid) {
         if (isBlank(uid)) {
             return List.of();
         }
         try {
-            return interestService.tagsOf(uid).tags().stream()
+            return interestService.servingTags(uid).stream()
                     .map(tag -> new InterestTag(tag.tagType(), tag.tagValue(), tag.weight()))
                     .collect(Collectors.toList());
         } catch (BizException e) {

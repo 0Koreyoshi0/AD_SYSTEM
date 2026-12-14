@@ -36,6 +36,10 @@ public class InterestService {
     private static final int TOP_TAGS = 50;
     private static final BigDecimal DEFAULT_ADMIN_WEIGHT = new BigDecimal("50");
 
+    /** 会话有效期（分钟）：最近一次行为超过这个时长，就整体回落到长期画像。 */
+    @org.springframework.beans.factory.annotation.Value("${adput.platform.recent-window-minutes:30}")
+    private double recentWindowMinutes = 30d;
+
     private final BehaviorLogMapper behaviorLogMapper;
     private final UserInterestMapper userInterestMapper;
     private final UserProfileMapper userProfileMapper;
@@ -87,6 +91,31 @@ public class InterestService {
                 .map(row -> new InterestTagDto(row.getTagType(), row.getTagValue(), row.getWeight()))
                 .collect(Collectors.toList());
         return new InterestView(uid, tags);
+    }
+
+    /**
+     * 投放打分专用标签：在长期权重上叠加「最近意图放大」（会话意图优先）。
+     *
+     * <p>口径差异是刻意的：画像视图展示长期权重（可解释、变化慢），
+     * 投放决策用放大后的有效权重（最近看过的类目立刻能参投）。
+     * 放大只抬不压、会话过期自然回落，详见 {@link RecencyWeights}。</p>
+     */
+    public List<InterestTagDto> servingTags(String uid) {
+        ensureUidKnown(uid);
+        LocalDateTime now = LocalDateTime.now();
+        List<UserInterest> rows = userInterestMapper.selectTopByUid(uid, TOP_TAGS);
+        LocalDateTime latest = rows.stream()
+                .map(UserInterest::getLastActiveAt)
+                .filter(at -> at != null)
+                .max(LocalDateTime::compareTo)
+                .orElse(null);
+        return rows.stream()
+                .map(row -> new InterestTagDto(row.getTagType(), row.getTagValue(),
+                        BigDecimal.valueOf(RecencyWeights.amplify(
+                                        row.getWeight() == null ? 0d : row.getWeight().doubleValue(),
+                                        row.getLastActiveAt(), latest, now, recentWindowMinutes))
+                                .setScale(2, java.math.RoundingMode.HALF_UP)))
+                .collect(Collectors.toList());
     }
 
     /** 管理员维护：UPSERT 直接设定权重，DELETE 移除标签。 */
