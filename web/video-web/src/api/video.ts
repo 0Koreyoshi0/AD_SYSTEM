@@ -53,8 +53,13 @@ export function reportImpression(adId: number, requestId: string): Promise<unkno
   return request.post('/api/event/impression', { adId, requestId })
 }
 
-export function videoFeed(page = 1, size = 6): Promise<PageView<FeedItem>> {
-  return request.get<PageView<FeedItem>>('/api/video/feed', { page, size })
+/** 视频流：带上 uid 后后端会在每条视频里内嵌该用户的贴片（未登录不带）。 */
+export function videoFeed(page = 1, size = 6, uid?: string | null): Promise<PageView<FeedItem>> {
+  const params: Record<string, unknown> = { page, size }
+  if (uid) {
+    params.uid = uid
+  }
+  return request.get<PageView<FeedItem>>('/api/video/feed', params)
 }
 
 export function publisherRevenue(from?: string, to?: string): Promise<RevenueView> {

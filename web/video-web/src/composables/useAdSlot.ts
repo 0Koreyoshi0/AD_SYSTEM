@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { reportImpression, slotAds, type PrerollAd } from '../api/video'
 import { useAuth } from './useAuth'
 
@@ -75,6 +75,17 @@ export function useAdSlot(slotCode: string, overrides: Partial<AdSlotDeps> = {})
       /* 曝光上报失败静默 */
     }
   }
+
+  // 登录 / 切换账号后自动重新取数：未登录时 load 会在 uid 为空时直接短路，
+  // 而登录发生在另一个路由，组件不会重新挂载，不监听就只能手动刷新页面。
+  watch(
+    () => deps.uid(),
+    (next, prev) => {
+      if (next && next !== prev) {
+        void load()
+      }
+    }
+  )
 
   return { ads, loading, fallback, requestId, load, onVisible }
 }

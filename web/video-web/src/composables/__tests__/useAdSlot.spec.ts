@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { nextTick, ref } from 'vue'
 import { useAdSlot, type AdSlotDeps, type PrerollAd } from '../useAdSlot'
 
 const AD: PrerollAd = {
@@ -76,6 +77,22 @@ describe('useAdSlot（短视频站）', () => {
 
     expect(deps.reportSpy).toHaveBeenCalledTimes(1)
     expect(deps.reportSpy).toHaveBeenCalledWith(AD.adId, slot.requestId.value)
+  })
+
+  it('useAdSlot_登录后uid从空变有_自动重新加载广告', async () => {
+    const uid = ref('')
+    const deps = fakeDeps({ uid: () => uid.value })
+    const slot = useAdSlot('video_preroll', deps)
+
+    await slot.load()
+    expect(deps.fetchSpy).not.toHaveBeenCalled()
+
+    uid.value = 'U100001'
+    await nextTick()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(deps.fetchSpy).toHaveBeenCalledTimes(1)
+    expect(slot.ads.value).toEqual([AD])
   })
 
   it('onVisible_上报失败_静默不抛错', async () => {
