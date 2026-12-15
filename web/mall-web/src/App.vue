@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { useAuth } from './composables/useAuth'
 
-const { isLoggedIn, user, logout } = useAuth()
+const { isLoggedIn, user, logout, hasRole } = useAuth()
 const router = useRouter()
+/** 商家才看得到商品管理/广告投放入口；未登录与消费者只保留商品栏 */
+const isMerchant = computed(() => hasRole('MERCHANT'))
 
 function signOut(): void {
   logout()
@@ -17,10 +20,10 @@ function signOut(): void {
       <span class="brand">优选商城</span>
       <nav class="nav">
         <RouterLink to="/">商品</RouterLink>
-        <RouterLink to="/products">我的商品</RouterLink>
-        <RouterLink to="/ad/create">发布广告</RouterLink>
-      <RouterLink to="/ad/my">我的广告</RouterLink>
-        <RouterLink to="/ads">效果看板</RouterLink>
+        <RouterLink v-if="isMerchant" to="/products">我的商品</RouterLink>
+        <RouterLink v-if="isMerchant" to="/ad/create">发布广告</RouterLink>
+        <RouterLink v-if="isMerchant" to="/ad/my">我的广告</RouterLink>
+        <RouterLink v-if="isMerchant" to="/ads">效果看板</RouterLink>
       </nav>
       <div class="right">
         <span v-if="isLoggedIn" class="who">{{ user?.name }}（{{ user?.role }}）</span>
