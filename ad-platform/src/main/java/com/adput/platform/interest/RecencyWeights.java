@@ -37,16 +37,24 @@ public final class RecencyWeights {
      */
     public static double amplify(double longTermWeight, LocalDateTime lastActiveAt, LocalDateTime latestActiveAt,
                                  LocalDateTime now, double windowMinutes) {
-        if (latestActiveAt == null || lastActiveAt == null || now == null) {
-            return longTermWeight;
-        }
-        if (windowMinutes < 0 || Duration.between(latestActiveAt, now).getSeconds() > windowMinutes * 60) {
-            return longTermWeight;
-        }
-        long gapSeconds = Math.abs(Duration.between(lastActiveAt, latestActiveAt).getSeconds());
-        if (gapSeconds > SAME_BURST_TOLERANCE_SECONDS) {
+        if (!inBurst(lastActiveAt, latestActiveAt, now, windowMinutes)) {
             return longTermWeight;
         }
         return Math.max(longTermWeight, PEAK);
+    }
+
+    /**
+     * 该标签是否属于「最近一次行为上报」（与 {@link #amplify} 同一套判定）。
+     * 投放做相关性分层时用它挑出会话标签。
+     */
+    public static boolean inBurst(LocalDateTime lastActiveAt, LocalDateTime latestActiveAt,
+                                  LocalDateTime now, double windowMinutes) {
+        if (latestActiveAt == null || lastActiveAt == null || now == null) {
+            return false;
+        }
+        if (windowMinutes < 0 || Duration.between(latestActiveAt, now).getSeconds() > windowMinutes * 60) {
+            return false;
+        }
+        return Math.abs(Duration.between(lastActiveAt, latestActiveAt).getSeconds()) <= SAME_BURST_TOLERANCE_SECONDS;
     }
 }

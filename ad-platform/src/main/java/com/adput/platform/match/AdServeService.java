@@ -82,6 +82,7 @@ public class AdServeService {
         long siteId = slot.getMediaSiteId() == null ? 0L : slot.getMediaSiteId();
         boolean anonymous = isBlank(uid);
         List<InterestTag> tags = tagsOf(uid);
+        List<InterestTag> sessionTags = sessionTagsOf(uid);
         int max = Math.max(limit, 1);
 
         List<AdCandidate> candidates = anonymous
@@ -93,17 +94,20 @@ public class AdServeService {
         String userKey = anonymous ? AdSlotAssignmentService.ANON_UID : uid;
         Set<Long> occupiedElsewhere = assignmentService.occupiedElsewhereIds(userKey, siteId, code);
 
-        // ① 定向候选按序取第一条本站未占位的
+        // ① 定向候选：会话层（最近一次行为）→ 长期层（长期画像），层优先于分数
         if (!anonymous) {
+            List<AdCandidate> sessionInvited = sessionTags.isEmpty()
+                    ? List.of()
+                    : candidates.stream()
+                            .filter(candidate -> MatchService.relevance(candidate, sessionTags) >= minMatch)
+                            .collect(Collectors.toList());
             List<Long> picked = new ArrayList<>(max);
-            for (ScoredAd scored : MatchService.rank(invited, tags, Integer.MAX_VALUE)) {
-                if (picked.size() >= max) {
-                    break;
-                }
-                if (occupiedElsewhere.contains(scored.adId())) {
-                    continue;
-                }
-                picked.add(scored.adId());
+            pickInto(picked, sessionInvited, tags, occupiedElsewhere, max);
+            if (picked.size() < max) {
+                List<AdCandidate> longTerm = invited.stream()
+                        .filter(candidate -> !sessionInvited.contains(candidate))
+                        .collect(Collectors.toList());
+                pickInto(picked, longTerm, tags, occupiedElsewhere, max);
             }
             List<AdServeItem> items = bind(userKey, picked, siteId, code, AdSlotAssignmentService.SOURCE_MATCH);
             if (!items.isEmpty()) {
@@ -132,6 +136,23 @@ public class AdServeService {
                     candidates.size(), invited.size());
         }
         return new Decision(true, List.of(), "可投池为空，无法兜底", candidates.size(), invited.size());
+    }
+
+    /** 某一相关性层内按分数取，跳过本站其它位已占的；取满 max 为止。 */
+    private void pickInto(List<Long> picked, List<AdCandidate> candidates, List<InterestTag> tags,
+                          Set<Long> occupiedElsewhere, int max) {
+        if (candidates.isEmpty()) {
+            return;
+        }
+        for (ScoredAd scored : MatchService.rank(candidates, tags, Integer.MAX_VALUE)) {
+            if (picked.size() >= max) {
+                break;
+            }
+            if (occupiedElsewhere.contains(scored.adId())) {
+                continue;
+            }
+            picked.add(scored.adId());
+        }
     }
 
     /** 命中即占位：自动投放的广告写绑定，手工配置的广告按人工配置投、不写绑定表。 */
@@ -188,6 +209,23 @@ public class AdServeService {
                     .collect(Collectors.toList());
         } catch (BizException e) {
             // 档案不存在等业务异常一律按「无兴趣」处理：出广告不能因为画像缺失而失败
+            return List.of();
+        }
+    }
+
+    /**
+     * 会话标签：最近一次行为上报带出来的标签，用于相关性分层的第一层。
+     * 会话过期 / 画像缺失都按「没有会话标签」处理，投放自动回落到长期层。
+     */
+    private List<InterestTag> sessionTagsOf(String uid) {
+        if (isBlank(uid)) {
+            return List.of();
+        }
+        try {
+            return interestService.sessionTags(uid).stream()
+                    .map(tag -> new InterestTag(tag.tagType(), tag.tagValue(), tag.weight()))
+                    .collect(Collectors.toList());
+        } catch (BizException e) {
             return List.of();
         }
     }

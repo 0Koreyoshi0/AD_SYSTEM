@@ -11,10 +11,12 @@ const { uid } = useAuth()
 const articles = ref<Article[]>([])
 const loading = ref(false)
 const banner = useAdSlot('news_banner')
+/** 侧栏位：与头条同属图文站，互斥规则保证两条广告不同 */
+const sidebar = useAdSlot('news_sidebar')
 
 const observers: IntersectionObserver[] = []
 
-function watchVisibility(el: Element | null, adId: number): void {
+function watchVisibility(el: Element | null, adId: number, report: (id: number) => Promise<void>): void {
   if (!el || typeof IntersectionObserver === 'undefined') {
     return
   }
@@ -22,7 +24,7 @@ function watchVisibility(el: Element | null, adId: number): void {
     (entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
-          void banner.onVisible(adId)
+          void report(adId)
         }
       })
     },
@@ -42,6 +44,7 @@ onMounted(async () => {
     loading.value = false
   }
   await banner.load()
+  await sidebar.load()
 })
 </script>
 
@@ -52,7 +55,7 @@ onMounted(async () => {
       <div
         v-for="ad in banner.ads.value"
         :key="ad.adId"
-        :ref="(el) => watchVisibility(el as Element | null, ad.adId)"
+        :ref="(el) => watchVisibility(el as Element | null, ad.adId, banner.onVisible)"
         class="banner"
       >
         <a :href="ad.clickUrl"><img :src="ad.imgUrl" :alt="ad.title" /></a>
@@ -74,6 +77,20 @@ onMounted(async () => {
         <template #header>当前读者</template>
         <p v-if="uid">{{ uid }}</p>
         <p v-else class="muted">未登录：广告位不请求平台，显示占位</p>
+      </el-card>
+
+      <el-card class="side-card">
+        <template #header>推广</template>
+        <div v-if="showPlaceholder(sidebar.fallback.value, sidebar.ads.value)" class="slot-fallback side">广告位占位</div>
+        <div
+          v-for="ad in sidebar.ads.value"
+          :key="ad.adId"
+          :ref="(el) => watchVisibility(el as Element | null, ad.adId, sidebar.onVisible)"
+          class="side-ad"
+        >
+          <a :href="ad.clickUrl"><img :src="ad.imgUrl" :alt="ad.title" /></a>
+          <p class="cap">{{ ad.title }}</p>
+        </div>
       </el-card>
     </el-col>
   </el-row>
@@ -131,5 +148,22 @@ onMounted(async () => {
 .muted {
   color: #909399;
   font-size: 13px;
+}
+.side-card {
+  margin-top: 16px;
+}
+.side-ad img {
+  width: 100%;
+  border-radius: 6px;
+  display: block;
+}
+.cap {
+  font-size: 12px;
+  color: #909399;
+  margin: 6px 0 12px;
+}
+.slot-fallback.side {
+  height: 120px;
+  margin-bottom: 0;
 }
 </style>

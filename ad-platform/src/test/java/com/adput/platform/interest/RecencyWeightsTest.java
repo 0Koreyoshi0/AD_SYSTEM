@@ -38,4 +38,17 @@ class RecencyWeightsTest {
         assertEquals(100d, RecencyWeights.amplify(37.5, NOW.minusSeconds(1), NOW, NOW, WINDOW), 0.01);
         assertEquals(37.5, RecencyWeights.amplify(37.5, NOW.minusSeconds(3), NOW, NOW, WINDOW), 0.01);
     }
+
+    @Test
+    void inBurst_最近一次上报的标签_属于会话() {
+        assertEquals(true, RecencyWeights.inBurst(NOW.minusMinutes(2), NOW.minusMinutes(2), NOW, WINDOW));
+        assertEquals(true, RecencyWeights.inBurst(NOW.minusSeconds(1), NOW, NOW, WINDOW));
+    }
+
+    @Test
+    void inBurst_更早一次或已过期_不属于会话() {
+        assertEquals(false, RecencyWeights.inBurst(NOW.minusMinutes(5), NOW.minusMinutes(2), NOW, WINDOW));
+        assertEquals(false, RecencyWeights.inBurst(NOW.minusMinutes(40), NOW.minusMinutes(40), NOW, WINDOW));
+        assertEquals(false, RecencyWeights.inBurst(null, NOW, NOW, WINDOW));
+    }
 }

@@ -104,11 +104,7 @@ public class InterestService {
         ensureUidKnown(uid);
         LocalDateTime now = LocalDateTime.now();
         List<UserInterest> rows = userInterestMapper.selectTopByUid(uid, TOP_TAGS);
-        LocalDateTime latest = rows.stream()
-                .map(UserInterest::getLastActiveAt)
-                .filter(at -> at != null)
-                .max(LocalDateTime::compareTo)
-                .orElse(null);
+        LocalDateTime latest = latestActive(rows);
         return rows.stream()
                 .map(row -> new InterestTagDto(row.getTagType(), row.getTagValue(),
                         BigDecimal.valueOf(RecencyWeights.amplify(
@@ -116,6 +112,32 @@ public class InterestService {
                                         row.getLastActiveAt(), latest, now, recentWindowMinutes))
                                 .setScale(2, java.math.RoundingMode.HALF_UP)))
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * 会话标签：只含「最近一次行为上报」带出来的标签（权重取峰值）。
+     *
+     * <p>投放按它做相关性分层的第一层——会话层压过长期层与出价；
+     * 会话过期后返回空列表，投放自动回落到长期画像。</p>
+     */
+    public List<InterestTagDto> sessionTags(String uid) {
+        ensureUidKnown(uid);
+        LocalDateTime now = LocalDateTime.now();
+        List<UserInterest> rows = userInterestMapper.selectTopByUid(uid, TOP_TAGS);
+        LocalDateTime latest = latestActive(rows);
+        return rows.stream()
+                .filter(row -> RecencyWeights.inBurst(row.getLastActiveAt(), latest, now, recentWindowMinutes))
+                .map(row -> new InterestTagDto(row.getTagType(), row.getTagValue(),
+                        BigDecimal.valueOf(RecencyWeights.PEAK).setScale(2, java.math.RoundingMode.HALF_UP)))
+                .collect(Collectors.toList());
+    }
+
+    private static LocalDateTime latestActive(List<UserInterest> rows) {
+        return rows.stream()
+                .map(UserInterest::getLastActiveAt)
+                .filter(at -> at != null)
+                .max(LocalDateTime::compareTo)
+                .orElse(null);
     }
 
     /** 管理员维护：UPSERT 直接设定权重，DELETE 移除标签。 */

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { nextTick, ref } from 'vue'
 import { useAdSlot, type AdSlotDeps, type SlotAd } from '../useAdSlot'
 
 const AD: SlotAd = {
@@ -92,5 +93,21 @@ describe('useAdSlot', () => {
     await slot.load()
 
     await expect(slot.onVisible(AD.adId)).resolves.toBeUndefined()
+  })
+
+  it('useAdSlot_登录后uid从空变有_自动重新加载广告', async () => {
+    const uid = ref('')
+    const deps = fakeDeps({ uid: () => uid.value })
+    const slot = useAdSlot('news_banner', deps)
+
+    await slot.load()
+    expect(deps.fetchSpy).not.toHaveBeenCalled()
+
+    uid.value = 'U100001'
+    await nextTick()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(deps.fetchSpy).toHaveBeenCalledTimes(1)
+    expect(slot.ads.value).toEqual([AD])
   })
 })
