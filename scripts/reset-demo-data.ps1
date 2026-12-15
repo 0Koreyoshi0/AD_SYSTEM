@@ -66,7 +66,7 @@ $mallToken = Login 'http://127.0.0.1:8080/api/mall/login' 'malladmin' `
 $ads = @(
     @{ title = '旗舰手机限时直降 800'; budget = 1000; bid = 12.5; billing = 'CPM'
        creative = 'https://picsum.photos/seed/demo1/728/90'; landing = $MallBase + '/product/1'
-       target = '{"categoryIds":[1,4,5],"keywords":["手机","旗舰机"]}' },
+       target = '{"categoryIds":[4],"keywords":["手机","旗舰机"]}' },
     @{ title = '夏季连衣裙 5 折'; budget = 500; bid = 1.2; billing = 'CPC'
        creative = 'https://picsum.photos/seed/demo2/300/250'; landing = $MallBase + '/product/4'
        target = '{"categoryIds":[2,7],"keywords":["连衣裙","女装"]}' },

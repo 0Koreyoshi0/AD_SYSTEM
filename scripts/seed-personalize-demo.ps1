@@ -1,13 +1,16 @@
-﻿# 演示数据：为「个性化广告」铺三条不同类目的在线广告
+﻿# 演示数据：给 6 个商品各铺一条对应的在线广告（每个类目一条）
 #
 # 用法：scripts\seed-personalize-demo.cmd
-# 前提：四个后端已启动（scripts\start-all.cmd）
-# 建议：先跑 scripts\reset-demo-data.cmd，避免历史演示广告累积
+# 前提：四个后端已启动（scripts\start-all.cmd），并已跑过 scripts\reset-demo-data.cmd
+#       （#1 旗舰手机 由 reset 脚本用真实链路生成，对应商品 1 手机）
 #
-# 铺完后，在电商站分别浏览下面三个商品，回到图文站刷新即可看到广告按最近浏览切换：
-#   商品 3 纯棉短袖 T 恤（类目 6 男装）-> 演示-男装短袖
-#   商品 5 不粘炒锅 32cm（类目 8 厨房）-> 演示-厨房炒锅
-#   商品 6 全棉四件套（类目 9 家纺）  -> 演示-家纺四件套
+# 商品 -> 广告对应关系（浏览哪个商品，头条/贴片就出哪条广告）：
+#   商品 1 旗舰手机 Pro 12+256G（类目 4 手机） -> #1 旗舰手机限时直降 800（reset 脚本建）
+#   商品 2 轻薄笔记本 14 英寸（类目 5 笔记本） -> 演示-轻薄笔记本
+#   商品 3 纯棉短袖 T 恤（类目 6 男装）       -> 演示-男装短袖
+#   商品 4 夏季碎花连衣裙（类目 7 女装）       -> 演示-女装连衣裙
+#   商品 5 不粘炒锅 32cm（类目 8 厨房）       -> 演示-厨房炒锅
+#   商品 6 全棉四件套（类目 9 家纺）           -> 演示-家纺四件套
 
 param(
     [string]$Mall = 'http://127.0.0.1:8080',
@@ -40,7 +43,9 @@ $adminToken = $adminLogin.data.token
 if (-not $adminToken) { throw '平台管理员登录失败，检查 8081 是否已启动' }
 
 $specs = @(
-    @{ title = '演示-男装短袖'; productId = 3; categoryId = 6; keywords = @('纯棉', '短袖'); bid = 7.5; seed = 'demo-tshirt' },
+    @{ title = '演示-轻薄笔记本'; productId = 2; categoryId = 5; keywords = @('笔记本', '办公'); bid = 11.0; seed = 'demo-laptop' },
+    @{ title = '演示-女装连衣裙'; productId = 4; categoryId = 7; keywords = @('女装', '连衣裙'); bid = 9.5; seed = 'demo-dress' },
+    @{ title = '演示-男装短袖'; productId = 3; categoryId = 6; keywords = @('男装', '短袖'); bid = 7.5; seed = 'demo-tshirt' },
     @{ title = '演示-厨房炒锅'; productId = 5; categoryId = 8; keywords = @('炒锅', '厨房'); bid = 8.0; seed = 'demo-wok' },
     @{ title = '演示-家纺四件套'; productId = 6; categoryId = 9; keywords = @('四件套', '家纺'); bid = 9.0; seed = 'demo-bedding' }
 )
@@ -74,16 +79,16 @@ foreach ($s in $specs) {
         adId = $adId; pass = $true; reason = ''
     }
     if ($audit.code -ne 0) { throw ('审核失败：' + $audit.msg) }
-    $rows += [pscustomobject]@{ 广告ID = $adId; 标题 = $s.title; 类目 = $s.categoryId; 出价 = $s.bid }
-    Write-Host ('  已上架 #' + $adId + ' ' + $s.title + '（类目 ' + $s.categoryId + '）')
+    $rows += [pscustomobject]@{ 广告ID = $adId; 标题 = $s.title; 商品 = $s.productId; 类目 = $s.categoryId; 出价 = $s.bid }
+    Write-Host ('  已上架 #' + $adId + ' ' + $s.title + '（商品 ' + $s.productId + ' / 类目 ' + $s.categoryId + '）')
 }
 
-Write-Host '[3/3] 演示数据就绪'
+Write-Host '[3/3] 演示数据就绪（加上 reset 建的第 1 条，6 个商品各有一条对应广告）'
 $rows | Format-Table -AutoSize | Out-String | Write-Host
 
 Write-Host '浏览器演示路径：'
 Write-Host '  1) 电商站 http://127.0.0.1:5173 登录 consumer1 / Admin@123'
-Write-Host '  2) 打开商品 3 / 5 / 6 中任意一个详情页，停留几秒（一次浏览就够）'
-Write-Host '  3) 图文站 http://127.0.0.1:5175 登录 reader1 / Admin@123，刷新首页'
-Write-Host '  4) 侧栏/头条广告应换成刚浏览类目的那条；再浏览另一类目并等 5 秒刷新，广告会再换'
+Write-Host '  2) 打开任意一个商品详情页（1~6），停留几秒（一次浏览就够）'
+Write-Host '  3) 图文站 http://127.0.0.1:5175 登录 reader2 / Admin@123，刷新首页'
+Write-Host '  4) 头条与贴片应出刚浏览商品类目的那条；侧栏/信息流出另一条（同站互斥，取自长期兴趣或兜底）'
 Write-Host '  提示：媒体站缓存 5 秒，刷新太快可能还是旧广告；F12 看 /api/slot/*/ads 的 adId 与 fallback'
