@@ -5,9 +5,7 @@ import { ElMessage } from 'element-plus'
 import { newsList, type Article } from '../api/news'
 import { useAdSlot } from '../composables/useAdSlot'
 import { showPlaceholder } from '../composables/usePlaceholder'
-import { useAuth } from '../composables/useAuth'
 
-const { uid } = useAuth()
 const articles = ref<Article[]>([])
 const loading = ref(false)
 const banner = useAdSlot('news_banner')
@@ -73,12 +71,6 @@ onMounted(async () => {
       </el-card>
     </el-col>
     <el-col :span="7">
-      <el-card>
-        <template #header>当前读者</template>
-        <p v-if="uid">{{ uid }}</p>
-        <p v-else class="muted">未登录：广告位不请求平台，显示占位</p>
-      </el-card>
-
       <el-card class="side-card">
         <template #header>推广</template>
         <div v-if="showPlaceholder(sidebar.fallback.value, sidebar.ads.value)" class="slot-fallback side">广告位占位</div>
@@ -103,6 +95,8 @@ onMounted(async () => {
 }
 .banner img {
   width: 100%;
+  max-height: 110px;
+  object-fit: cover;
   border-radius: 8px;
   display: block;
 }
@@ -144,13 +138,6 @@ onMounted(async () => {
   color: #909399;
   font-size: 12px;
   margin: 0;
-}
-.muted {
-  color: #909399;
-  font-size: 13px;
-}
-.side-card {
-  margin-top: 16px;
 }
 .side-ad img {
   width: 100%;

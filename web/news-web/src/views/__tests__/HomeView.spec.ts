@@ -67,5 +67,8 @@ describe('HomeView（图文站）', () => {
     expect(wrapper.findAll('.side-ad')).toHaveLength(1)
     expect(wrapper.text()).toContain('侧栏广告·家纺')
     expect(wrapper.text()).not.toContain('广告位占位')
+    // 右栏不再展示「当前读者 / 全局 uid」这类后台信息
+    expect(wrapper.text()).not.toContain('当前读者')
+    expect(wrapper.text()).not.toContain('U100001')
   })
 })
