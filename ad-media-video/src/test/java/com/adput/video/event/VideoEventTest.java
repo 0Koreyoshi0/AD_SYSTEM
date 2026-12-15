@@ -1,6 +1,5 @@
 package com.adput.video.event;
 
-import com.jayway.jsonpath.JsonPath;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Tag;
@@ -20,17 +19,15 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 视频站事件上报、点击中转、收益透传（平台可用时）。 */
+/** 视频站事件上报、点击中转（平台可用时）。 */
 @Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -38,7 +35,6 @@ class VideoEventTest {
 
     private static HttpServer stub;
     private static int stubPort;
-    private static final AtomicReference<String> LAST_QUERY = new AtomicReference<>();
 
     @Autowired
     private MockMvc mockMvc;
@@ -54,11 +50,6 @@ class VideoEventTest {
             stub.createContext("/openapi/ad/event/batch", exchange -> respond(exchange,
                     "{\"code\":0,\"msg\":\"ok\",\"data\":{\"accepted\":1,\"duplicated\":0,\"rejected\":0,"
                             + "\"totalCost\":0.0100}}"));
-            stub.createContext("/openapi/settlement/daily", exchange -> {
-                LAST_QUERY.set(exchange.getRequestURI().getQuery());
-                respond(exchange, "{\"code\":0,\"msg\":\"ok\",\"data\":{\"total\":0.3300,\"records\":["
-                        + "{\"statDate\":\"2024-06-04\",\"impressions\":3,\"clicks\":1,\"revenue\":0.3300}]}}");
-            });
             stub.start();
         }
         registry.add("adput.video.platform-base-url", () -> "http://127.0.0.1:" + stubPort);
@@ -108,14 +99,9 @@ class VideoEventTest {
     }
 
     @Test
-    void revenue_按video站点过滤() throws Exception {
-        String json = mockMvc.perform(get("/api/publisher/revenue")
-                        .param("from", "2024-06-04").param("to", "2024-06-04"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.stale").value(false))
-                .andReturn().getResponse().getContentAsString();
-        assertEquals(0, new java.math.BigDecimal("0.3300").compareTo(
-                new java.math.BigDecimal(JsonPath.read(json, "$.data.total").toString())));
-        assertTrue(LAST_QUERY.get().contains("siteCode=video"), "视频站只能拿自己的日结单");
+    void revenue接口已下线_返回404而不是透传日结() throws Exception {
+        mockMvc.perform(get("/api/publisher/revenue"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40401));
     }
 }

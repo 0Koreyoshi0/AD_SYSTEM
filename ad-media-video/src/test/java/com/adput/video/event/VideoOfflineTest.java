@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 平台不可达：视频站上报留待重试、点击照常跳转、收益 stale。 */
+/** 平台不可达：视频站上报留待重试、点击照常跳转。 */
 @Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -51,13 +51,5 @@ class VideoOfflineTest {
         mockMvc.perform(get("/ad/click").param("ad", "3").param("target", "http://target.example/off"))
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", "http://target.example/off"));
-    }
-
-    @Test
-    void revenue_平台不可达_标记stale() throws Exception {
-        mockMvc.perform(get("/api/publisher/revenue"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.stale").value(true))
-                .andExpect(jsonPath("$.data.total").value(0));
     }
 }

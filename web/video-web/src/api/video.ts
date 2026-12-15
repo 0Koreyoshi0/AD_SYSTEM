@@ -32,19 +32,6 @@ export interface PageView<T> {
   size: number
 }
 
-export interface RevenueRecord {
-  statDate: string
-  impressions: number
-  clicks: number
-  revenue: number
-}
-
-export interface RevenueView {
-  total: number
-  records: RevenueRecord[]
-  stale: boolean
-}
-
 export function slotAds(slotCode: string, uid: string, signal?: AbortSignal): Promise<SlotAdsView> {
   return request.get<SlotAdsView>(`/api/slot/${slotCode}/ads`, { uid }, { signal })
 }
@@ -60,8 +47,4 @@ export function videoFeed(page = 1, size = 6, uid?: string | null): Promise<Page
     params.uid = uid
   }
   return request.get<PageView<FeedItem>>('/api/video/feed', params)
-}
-
-export function publisherRevenue(from?: string, to?: string): Promise<RevenueView> {
-  return request.get<RevenueView>('/api/publisher/revenue', { from, to })
 }
