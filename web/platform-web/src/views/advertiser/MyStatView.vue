@@ -24,28 +24,46 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
-    <el-card>
-      <template #header>
-        <div class="bar">
-          <span>我的数据（按站点）</span>
-          <div class="filters">
-            <el-date-picker v-model="from" type="date" value-format="YYYY-MM-DD" placeholder="开始日期" />
-            <el-date-picker v-model="to" type="date" value-format="YYYY-MM-DD" placeholder="结束日期" />
-            <el-button @click="load">查询</el-button>
-          </div>
+  <div class="pc-page">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">我的数据（按站点）</h1>
+        <p class="page-sub">按日期范围查看各站点曝光、点击与消耗表现</p>
+      </div>
+      <div class="page-actions">
+        <div class="filters">
+          <el-date-picker v-model="from" type="date" value-format="YYYY-MM-DD" placeholder="开始日期" />
+          <el-date-picker v-model="to" type="date" value-format="YYYY-MM-DD" placeholder="结束日期" />
+          <el-button type="primary" @click="load">查询</el-button>
         </div>
-      </template>
+      </div>
+    </div>
 
-      <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
+    <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon class="alert-block" />
 
-      <el-descriptions v-if="stat" :column="4" border size="small" class="summary">
-        <el-descriptions-item label="曝光">{{ stat.impressions }}</el-descriptions-item>
-        <el-descriptions-item label="点击">{{ stat.clicks }}</el-descriptions-item>
-        <el-descriptions-item label="CTR（%）">{{ stat.ctr }}</el-descriptions-item>
-        <el-descriptions-item label="消耗">{{ stat.cost }}</el-descriptions-item>
-      </el-descriptions>
+    <div v-if="stat" class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">曝光</div>
+        <div class="kpi-value">{{ stat.impressions }}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">点击</div>
+        <div class="kpi-value">{{ stat.clicks }}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">CTR（%）</div>
+        <div class="kpi-value">{{ stat.ctr }}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">消耗</div>
+        <div class="kpi-value">{{ stat.cost }}</div>
+      </div>
+    </div>
 
+    <el-card class="table-card" shadow="never">
+      <div class="section-head">
+        <h2 class="section-title">分站点明细</h2>
+      </div>
       <el-table v-loading="loading" :data="stat?.sites ?? []" size="small">
         <el-table-column prop="siteCode" label="站点" width="110" />
         <el-table-column prop="impressions" label="曝光" width="110" />
@@ -61,16 +79,5 @@ onMounted(load)
 </template>
 
 <style scoped>
-.bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.filters {
-  display: flex;
-  gap: 8px;
-}
-.summary {
-  margin-bottom: 12px;
-}
+.alert-block { margin-bottom: 14px; }
 </style>

@@ -45,63 +45,62 @@ function onPageChange(next: number): void {
 </script>
 
 <template>
-  <el-card>
-    <template #header>
-      <div class="head">
-        <span>广告列表</span>
+  <div class="pc-page">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">广告列表</h1>
+        <p class="page-sub">按状态筛选，可强制下线</p>
+      </div>
+      <div class="page-actions">
         <div class="filters">
           <el-select v-model="status" placeholder="全部状态" style="width: 150px" @change="load">
             <el-option label="全部状态" value="" />
             <el-option v-for="(label, key) in AD_STATUS_TEXT" :key="key" :label="label" :value="key" />
           </el-select>
-          <el-button size="small" @click="load">刷新</el-button>
+          <el-button @click="load">刷新</el-button>
         </div>
       </div>
-    </template>
+    </div>
 
-    <el-table v-loading="loading" :data="rows" empty-text="暂无广告">
-      <el-table-column prop="id" label="ID" width="70" />
-      <el-table-column prop="title" label="标题" min-width="160" />
-      <el-table-column label="状态" width="120">
-        <template #default="{ row }">{{ statusText(row.status) }}</template>
-      </el-table-column>
-      <el-table-column prop="bidPrice" label="出价" width="90" />
-      <el-table-column prop="budgetRemaining" label="余额" width="100" />
-      <el-table-column prop="rejectReason" label="驳回理由" min-width="140" />
-      <el-table-column label="操作" width="120">
-        <template #default="{ row }">
-          <el-button
-            v-if="row.status === 'ONLINE'"
-            type="warning"
-            size="small"
-            @click="takeOffline(row)"
-          >下线</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
-    <el-pagination
-      class="pager"
-      layout="total, prev, pager, next"
-      :total="total"
-      :page-size="size"
-      :current-page="page"
-      @current-change="onPageChange"
-    />
-  </el-card>
+    <el-card class="table-card" shadow="never">
+      <el-table v-loading="loading" :data="rows" empty-text="暂无广告">
+        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column prop="title" label="标题" min-width="160" />
+        <el-table-column label="状态" width="120">
+          <template #default="{ row }">{{ statusText(row.status) }}</template>
+        </el-table-column>
+        <el-table-column prop="bidPrice" label="出价" width="90" />
+        <el-table-column prop="budgetRemaining" label="余额" width="100" />
+        <el-table-column prop="rejectReason" label="驳回理由" min-width="140" />
+        <el-table-column label="操作" width="120">
+          <template #default="{ row }">
+            <el-button
+              v-if="row.status === 'ONLINE'"
+              type="warning"
+              size="small"
+              @click="takeOffline(row)"
+            >下线</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <el-pagination
+        class="pager"
+        layout="total, prev, pager, next"
+        :total="total"
+        :page-size="size"
+        :current-page="page"
+        @current-change="onPageChange"
+      />
+    </el-card>
+  </div>
 </template>
 
 <style scoped>
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.filters {
-  display: flex;
-  gap: 8px;
-}
 .pager {
-  margin-top: 12px;
+  margin-top: 16px;
   justify-content: flex-end;
+}
+@media (max-width: 767px) {
+  .pager { justify-content: center; }
 }
 </style>

@@ -39,8 +39,13 @@ public class MallAuthService {
         if (isBlank(username) || isBlank(password)) {
             throw new BizException(ErrorCode.PARAM_INVALID, "用户名与密码不能为空");
         }
+        String name = username.trim();
         UserType userType = parseType(userTypeRaw);
-        return userType == UserType.MERCHANT ? loginMerchant(username.trim(), password) : loginConsumer(username.trim(), password);
+        if (userType == null) {
+            return merchantMapper.selectByUsername(name) != null
+                    ? loginMerchant(name, password) : loginConsumer(name, password);
+        }
+        return userType == UserType.MERCHANT ? loginMerchant(name, password) : loginConsumer(name, password);
     }
 
     private MallLoginResponse loginMerchant(String username, String password) {
@@ -90,9 +95,10 @@ public class MallAuthService {
         }
     }
 
+    /** 显式传入时按传入值校验；省略则返回 null，由调用方按账号自动识别。 */
     private UserType parseType(String raw) {
         if (raw == null || raw.isBlank()) {
-            return UserType.CONSUMER;
+            return null;
         }
         try {
             UserType type = UserType.valueOf(raw.trim().toUpperCase());

@@ -4,6 +4,7 @@ import { useAuth } from '../composables/useAuth'
 const routes = [
   { path: '/', name: 'home', component: () => import('../views/HomeView.vue') },
   { path: '/login', name: 'login', component: () => import('../views/LoginView.vue') },
+  { path: '/register', name: 'register', component: () => import('../views/RegisterView.vue') },
   { path: '/product/:id', name: 'productDetail', component: () => import('../views/ProductDetailView.vue') },
   { path: '/products', name: 'products', component: () => import('../views/ProductListView.vue'), meta: { requiresAuth: true, roles: ['MERCHANT'] } },
   { path: '/product/new', name: 'productCreate', component: () => import('../views/ProductEditView.vue'), meta: { requiresAuth: true, roles: ['MERCHANT'] } },

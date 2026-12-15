@@ -10,12 +10,32 @@ const entries = [
 </script>
 
 <template>
-  <div class="cards">
-    <el-card v-for="entry in entries" :key="entry.to" class="card" shadow="hover">
-      <template #header>{{ entry.title }}</template>
-      <p class="desc">{{ entry.desc }}</p>
-      <RouterLink :to="entry.to"><el-button type="primary" plain>进入</el-button></RouterLink>
-    </el-card>
+  <div class="pc-page">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">管理控制台</h1>
+        <p class="page-sub">广告平台运营管理入口，选择要进入的管理模块</p>
+      </div>
+      <span class="head-badge">管理员</span>
+    </div>
+    <div class="cards">
+      <div v-for="entry in entries" :key="entry.to" class="entry-card">
+        <div class="entry-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="4" width="7" height="7" rx="1.5" />
+            <rect x="13" y="4" width="7" height="7" rx="1.5" />
+            <rect x="4" y="13" width="7" height="7" rx="1.5" />
+            <rect x="13" y="13" width="7" height="7" rx="1.5" />
+          </svg>
+        </div>
+        <h3 class="entry-title">{{ entry.title }}</h3>
+        <p class="desc">{{ entry.desc }}</p>
+        <div class="entry-action">
+          <RouterLink :to="entry.to"><el-button type="primary" plain>进入</el-button></RouterLink>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -25,8 +45,52 @@ const entries = [
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 16px;
 }
+.entry-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 22px 20px;
+  background: #fff;
+  border: 1px solid var(--pt-border);
+  border-radius: var(--pt-radius);
+  box-shadow: var(--pt-shadow);
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+  animation: pcRise .22s ease both;
+}
+.entry-card:hover {
+  transform: translateY(-2px);
+  border-color: #c6d7ff;
+  box-shadow: var(--pt-shadow-hover);
+}
+.entry-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  color: var(--pt-primary);
+  background: var(--pt-primary-soft);
+}
+.entry-title {
+  margin: 0 0 8px;
+  color: var(--pt-text);
+  font-size: 16px;
+  font-weight: 700;
+}
 .desc {
-  color: #606266;
+  flex: 1;
+  margin: 0 0 18px;
   min-height: 44px;
+  color: var(--pt-text-3);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.entry-action { display: flex; }
+.entry-action .el-button { min-width: 84px; }
+@media (max-width: 767px) {
+  .cards { grid-template-columns: 1fr; }
+  .entry-card { padding: 18px 16px; }
 }
 </style>

@@ -20,16 +20,19 @@ onMounted(slots.load)
 </script>
 
 <template>
-  <div>
-    <el-card>
-      <template #header>
-        <div class="bar">
-          <span>我的广告位</span>
-          <el-button size="small" @click="slots.load">刷新</el-button>
-        </div>
-      </template>
+  <div class="pc-page">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">我的广告位</h1>
+        <p class="page-sub">管理广告位开放状态与单次容量，随时启停投放</p>
+      </div>
+      <div class="page-actions">
+        <el-button @click="slots.load">刷新</el-button>
+      </div>
+    </div>
 
-      <el-alert v-if="slots.error.value" :title="slots.error.value" type="error" :closable="false" show-icon />
+    <el-card class="table-card" shadow="never">
+      <el-alert v-if="slots.error.value" :title="slots.error.value" type="error" :closable="false" show-icon class="alert-block" />
       <el-empty v-if="slots.rows.value.length === 0" description="还没有登记广告位" />
 
       <el-table v-else :data="slots.rows.value" size="small">
@@ -57,14 +60,14 @@ onMounted(slots.load)
 </template>
 
 <style scoped>
-.bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
+.alert-block { margin-bottom: 14px; }
 .hint {
-  margin-top: 12px;
-  color: #909399;
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f7f9fc;
+  color: var(--pt-text-3);
   font-size: 12px;
+  line-height: 1.6;
 }
 </style>

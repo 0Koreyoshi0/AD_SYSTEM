@@ -24,25 +24,34 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
-    <el-card>
-      <template #header>
-        <div class="bar">
-          <span>结算单</span>
-          <div class="filters">
-            <el-date-picker v-model="from" type="date" value-format="YYYY-MM-DD" placeholder="开始日期" />
-            <el-date-picker v-model="to" type="date" value-format="YYYY-MM-DD" placeholder="结束日期" />
-            <el-button @click="load">查询</el-button>
-          </div>
+  <div class="pc-page">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">结算单</h1>
+        <p class="page-sub">按日期范围查看每日日结单与分成收入</p>
+      </div>
+      <div class="page-actions">
+        <div class="filters">
+          <el-date-picker v-model="from" type="date" value-format="YYYY-MM-DD" placeholder="开始日期" />
+          <el-date-picker v-model="to" type="date" value-format="YYYY-MM-DD" placeholder="结束日期" />
+          <el-button type="primary" @click="load">查询</el-button>
         </div>
-      </template>
+      </div>
+    </div>
 
-      <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
+    <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon class="alert-block" />
 
-      <el-descriptions v-if="data" :column="1" border size="small" class="summary">
-        <el-descriptions-item label="合计收入">{{ data.total }} 元</el-descriptions-item>
-      </el-descriptions>
+    <div v-if="data" class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">合计收入</div>
+        <div class="kpi-value">{{ data.total }} 元</div>
+      </div>
+    </div>
 
+    <el-card class="table-card" shadow="never">
+      <div class="section-head">
+        <h2 class="section-title">日结明细</h2>
+      </div>
       <el-empty v-if="data && data.records.length === 0" description="这段时间还没有日结单（每日 00:05 生成）" />
 
       <el-table v-else v-loading="loading" :data="data?.records ?? []" size="small">
@@ -56,16 +65,5 @@ onMounted(load)
 </template>
 
 <style scoped>
-.bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.filters {
-  display: flex;
-  gap: 8px;
-}
-.summary {
-  margin-bottom: 12px;
-}
+.alert-block { margin-bottom: 14px; }
 </style>

@@ -6,7 +6,8 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'home', component: () => import('../views/HomeView.vue') },
     { path: '/article/:id', name: 'article', component: () => import('../views/ArticleView.vue') },
-    { path: '/login', name: 'login', component: () => import('../views/LoginView.vue') }
+    { path: '/login', name: 'login', component: () => import('../views/LoginView.vue') },
+    { path: '/register', name: 'register', component: () => import('../views/RegisterView.vue') }
   ]
 })
 

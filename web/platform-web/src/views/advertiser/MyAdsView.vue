@@ -44,22 +44,25 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
-    <el-card>
-      <template #header>
-        <div class="bar">
-          <span>我的广告（{{ user?.name }}）</span>
-          <div class="filters">
-            <el-select v-model="status" placeholder="全部状态" style="width: 140px" @change="load">
-              <el-option label="全部状态" value="" />
-          <el-option v-for="(label, key) in AD_STATUS_TEXT" :key="key" :label="label" :value="key" />
-            </el-select>
-            <el-button @click="load">刷新</el-button>
-          </div>
+  <div class="pc-page">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">我的广告（{{ user?.name }}）</h1>
+        <p class="page-sub">管理已提交的广告素材、投放位置与上线状态</p>
+      </div>
+      <div class="page-actions">
+        <div class="filters">
+          <el-select v-model="status" placeholder="全部状态" style="width: 140px" @change="load">
+            <el-option label="全部状态" value="" />
+            <el-option v-for="(label, key) in AD_STATUS_TEXT" :key="key" :label="label" :value="key" />
+          </el-select>
+          <el-button @click="load">刷新</el-button>
         </div>
-      </template>
+      </div>
+    </div>
 
-      <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
+    <el-card class="table-card" shadow="never">
+      <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon class="alert-block" />
       <el-empty v-if="isEmpty" description="还没有广告，先从商城站提交素材" />
 
       <el-table v-else v-loading="loading" :data="rows" size="small">
@@ -105,24 +108,14 @@ onMounted(load)
 </template>
 
 <style scoped>
-.bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.filters {
-  display: flex;
-  gap: 8px;
-}
-.slot-tag {
-  margin-right: 4px;
-}
-.muted {
-  color: #909399;
-  font-size: 12px;
-}
+.alert-block { margin-bottom: 14px; }
+.slot-tag { margin-right: 4px; }
+.muted { color: var(--pt-text-3); font-size: 12px; }
 .pager {
-  margin-top: 12px;
+  margin-top: 16px;
   justify-content: flex-end;
+}
+@media (max-width: 767px) {
+  .pager { justify-content: center; }
 }
 </style>

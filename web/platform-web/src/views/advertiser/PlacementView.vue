@@ -101,11 +101,16 @@ onMounted(load)
 </script>
 
 <template>
-  <div>
-    <el-card>
-      <template #header>投放应答规则（投哪些位 + 投给谁）</template>
+  <div class="pc-page">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">投放配置</h1>
+        <p class="page-sub">投放应答规则（投哪些位 + 投给谁）</p>
+      </div>
+    </div>
 
-      <el-form label-width="110px" size="small">
+    <el-card class="panel-card" shadow="never">
+      <el-form label-width="110px" size="small" class="placement-form">
         <el-form-item label="广告">
           <el-select v-model="adId" style="width: 320px" @change="load">
             <el-option v-for="ad in myAds" :key="ad.adId" :label="`#${ad.adId} ${ad.title}`" :value="ad.adId" />
@@ -170,23 +175,51 @@ onMounted(load)
 </template>
 
 <style scoped>
+.placement-form :deep(.el-form-item) { margin-bottom: 18px; }
+.placement-form :deep(.el-form-item:last-child) { margin-bottom: 4px; }
+.placement-form :deep(.el-select) { max-width: 100%; }
 .sites {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
+  width: 100%;
 }
 .site-block {
-  border: 1px solid #ebeef5;
-  border-radius: 4px;
-  padding: 8px 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--pt-border-light);
+  border-radius: 10px;
+  background: #f9fafc;
 }
 .site-title {
-  font-weight: 600;
   margin-bottom: 6px;
+  color: var(--pt-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.site-block :deep(.el-radio-group) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
 }
 .muted {
   margin-left: 8px;
-  color: #909399;
+  color: var(--pt-text-3);
   font-size: 12px;
+  line-height: 1.6;
+}
+@media (max-width: 767px) {
+  .placement-form :deep(.el-form-item) { display: block; }
+  .placement-form :deep(.el-form-item__label) {
+    width: auto !important;
+    padding-bottom: 4px;
+    justify-content: flex-start;
+    text-align: left;
+  }
+  .placement-form :deep(.el-form-item__content) {
+    margin-left: 0 !important;
+    display: block;
+  }
+  .placement-form :deep(.el-select) { width: 100% !important; }
+  .muted { display: block; margin-left: 0; margin-top: 4px; }
 }
 </style>

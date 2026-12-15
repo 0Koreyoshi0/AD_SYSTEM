@@ -92,6 +92,33 @@ class MallAuthTest extends MallDbTestSupport {
     }
 
     @Test
+    void login_省略userType_按账号自动识别身份() throws Exception {
+        String merchantJson = mockMvc.perform(post("/api/mall/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"malladmin\",\"password\":\"Admin@123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andReturn().getResponse().getContentAsString();
+        assertEquals("MERCHANT", JsonPath.read(merchantJson, "$.data.userType"));
+
+        String username = "auto" + (System.currentTimeMillis() % 1000000);
+        Consumer consumer = new Consumer();
+        consumer.setUsername(username);
+        consumer.setPasswordHash(DEMO_HASH);
+        consumer.setNickname("自动识别");
+        consumer.setStatus(1);
+        consumerMapper.insert(consumer);
+
+        String consumerJson = mockMvc.perform(post("/api/mall/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + username + "\",\"password\":\"Admin@123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andReturn().getResponse().getContentAsString();
+        assertEquals("CONSUMER", JsonPath.read(consumerJson, "$.data.userType"));
+    }
+
+    @Test
     void login_错误口令_返回40101() throws Exception {
         String body = "{\"username\":\"malladmin\",\"password\":\"wrong\",\"userType\":\"MERCHANT\"}";
         mockMvc.perform(post("/api/mall/login").contentType(MediaType.APPLICATION_JSON).content(body))
