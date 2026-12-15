@@ -32,12 +32,10 @@ flowchart LR
     subgraph 新闻站 ad-media-news :8082
         N1[文章列表/详情] --- N2[广告位渲染]
         N2 --- N3[曝光/点击上报]
-        N3 --- N4[收益看板]
     end
     subgraph 短视频站 ad-media-video :8083
         V1[视频流] --- V2[信息流原生/贴片]
         V2 --- V3[曝光/点击上报]
-        V3 --- V4[收益看板]
     end
     M2 -- 行为上报 --> P3
     M3 -- 广告提交/审核 --> P2
@@ -46,8 +44,6 @@ flowchart LR
     V2 -- 取广告 --> P4
     N3 -- 事件批量 --> P5
     V3 -- 事件批量 --> P5
-    N4 -- 日结单 --> P6
-    V4 -- 日结单 --> P6
     M1 -. 首次登录 .-> P1
 ```
 
@@ -59,8 +55,8 @@ flowchart LR
 |---|---|---|---|
 | `ad-platform` | 8081 | `ad_platform` | 身份中心、会员与广告审核、兴趣画像、召回打分投放、事件计费、统计日结 |
 | `ad-mall` | 8080 | `ad_mall` | 商品与类目、浏览埋点与异步重试上报、广告创建入口、效果看板 |
-| `ad-media-news` | 8082 | `ad_news` | 新闻内容、广告位渲染（含降级）、曝光点击上报、收益看板 |
-| `ad-media-video` | 8083 | `ad_video` | 视频流、原生广告与贴片（跳过 5s）、上报、收益看板 |
+| `ad-media-news` | 8082 | `ad_news` | 新闻内容、广告位渲染（含降级）、曝光点击上报 |
+| `ad-media-video` | 8083 | `ad_video` | 视频流、原生广告与贴片（跳过 5s）、上报 |
 | `ad-common` | — | — | 跨站契约：统一响应体、错误码、HMAC 签名、JWT 编解码、状态机常量、DTO |
 
 ## 四、技术栈
@@ -107,9 +103,9 @@ cmd /c scripts\mvn21.cmd -B -DskipTests package
 ## 六、测试
 
 ```powershell
-cmd /c scripts\mvn21.cmd -B test          # 全仓后端：5 个模块 204 个用例
+cmd /c scripts\mvn21.cmd -B test          # 全仓后端：5 个模块 251 个用例
 cmd /c scripts\mvn21.cmd -B -pl ad-platform -am test   # 只跑某个模块
-npm --prefix web run test:unit            # 前端：4 个应用 47 个用例（Vitest + jsdom）
+npm --prefix web run test:unit            # 前端：4 个应用 87 个用例（Vitest + jsdom）
 ```
 
 测试策略：纯函数用真单测（打分公式、计费规则、状态机、JWT/签名）；跨站调用用 JDK 内置 `HttpServer` 起桩服务 + `@DynamicPropertySource` 注入地址；降级路径用不可达地址（`http://127.0.0.1:1`）验证；数据库相关用例打 `@Tag("db")`。
@@ -202,7 +198,8 @@ scripts\check-isolation.cmd  # NFR-07 站点隔离静态自检
 scripts\bench.cmd            # NFR-01 投放接口冒烟（200 请求）
 scripts\check-cloud.cmd      # 已部署环境冒烟：默认打 http://43.142.11.3:8002
 scripts\deploy-prepare.cmd   # 发版前生成「本期填写块」（jar 指纹/前端产物/迁移脚本）
-scripts\reset-demo-data.cmd  # 重置本机演示数据：清空后由电商站提交、平台审核生成 3 条广告
+scripts\seed-baseline.cmd    # 一键基线：reset + seed + 清绑定/事件（6 个商品各一条在线广告，0 绑定 0 事件）
+scripts\reset-demo-data.cmd  # 重置本机演示数据：清空后由电商站提交、平台审核生成基线广告
 scripts\stop-all.cmd         # 停服
 ```
 
