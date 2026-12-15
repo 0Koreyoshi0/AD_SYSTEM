@@ -15,15 +15,13 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 平台不可达：上报留待重试、点击照常跳转、收益标记 stale。 */
+/** 平台不可达：上报留待重试、点击照常跳转。 */
 @Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -56,16 +54,5 @@ class NewsOfflineTest {
         mockMvc.perform(get("/ad/click").param("ad", "1").param("target", "http://target.example/offline"))
                 .andExpect(status().isFound())
                 .andExpect(header().string("Location", "http://target.example/offline"));
-    }
-
-    @Test
-    void revenue_平台不可达_返回缓存并标记stale() throws Exception {
-        String json = mockMvc.perform(get("/api/publisher/revenue"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data.stale").value(true))
-                .andReturn().getResponse().getContentAsString();
-        assertTrue(json.contains("\"records\":[]"), "无缓存时返回空记录，但接口不能报错");
-        assertFalse(json.contains("\"stale\":false"));
     }
 }

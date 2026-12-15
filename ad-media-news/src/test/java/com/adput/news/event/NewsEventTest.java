@@ -1,6 +1,5 @@
 package com.adput.news.event;
 
-import com.jayway.jsonpath.JsonPath;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Tag;
@@ -21,7 +20,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 曝光上报、点击中转、收益透传（平台可用时）。 */
+/** 曝光上报、点击中转（平台可用时）。 */
 @Tag("db")
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -39,7 +37,6 @@ class NewsEventTest {
 
     private static HttpServer stub;
     private static int stubPort;
-    private static final AtomicReference<String> LAST_SITE_QUERY = new AtomicReference<>();
 
     @Autowired
     private MockMvc mockMvc;
@@ -55,12 +52,6 @@ class NewsEventTest {
             stub.createContext("/openapi/ad/event/batch", exchange -> {
                 String body = "{\"code\":0,\"msg\":\"ok\",\"data\":{\"accepted\":1,\"duplicated\":0,"
                         + "\"rejected\":0,\"totalCost\":0.0125}}";
-                respond(exchange, body);
-            });
-            stub.createContext("/openapi/settlement/daily", exchange -> {
-                LAST_SITE_QUERY.set(exchange.getRequestURI().getQuery());
-                String body = "{\"code\":0,\"msg\":\"ok\",\"data\":{\"total\":0.5200,\"records\":["
-                        + "{\"statDate\":\"2024-06-03\",\"impressions\":2,\"clicks\":1,\"revenue\":0.5200}]}}";
                 respond(exchange, body);
             });
             stub.start();
@@ -117,16 +108,9 @@ class NewsEventTest {
     }
 
     @Test
-    void revenue_透传平台日结且按本站过滤() throws Exception {
-        String json = mockMvc.perform(get("/api/publisher/revenue")
-                        .param("from", "2024-06-03").param("to", "2024-06-03"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data.stale").value(false))
-                .andReturn().getResponse().getContentAsString();
-
-        assertEquals(0, new java.math.BigDecimal("0.5200").compareTo(
-                new java.math.BigDecimal(JsonPath.read(json, "$.data.total").toString())));
-        assertTrue(LAST_SITE_QUERY.get().contains("siteCode=news"), "必须按本站 siteCode 过滤，不能拿全平台数据");
+    void revenue接口已下线_返回404而不是透传日结() throws Exception {
+        mockMvc.perform(get("/api/publisher/revenue"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(40401));
     }
 }

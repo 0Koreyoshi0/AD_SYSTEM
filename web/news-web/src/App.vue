@@ -17,7 +17,6 @@ function signOut(): void {
       <span class="brand">今日新闻</span>
       <nav class="nav">
         <RouterLink to="/">首页</RouterLink>
-        <RouterLink to="/revenue">收益</RouterLink>
       </nav>
       <div class="right">
         <span v-if="isLoggedIn" class="who">{{ user?.name }}</span>
