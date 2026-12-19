@@ -26,8 +26,18 @@ public class ReaderAuthController {
         return ApiResult.ok(readerAuthService.login(request.username(), request.password()));
     }
 
+    /** 读者注册：成功后直接返回登录态（与登录同结构）。 */
+    @PostMapping("/register")
+    public ApiResult<ReaderAuthService.LoginResult> register(@RequestBody RegisterRequest request) {
+        return ApiResult.ok(readerAuthService.register(request.username(), request.password(), request.nickname()));
+    }
+
     /** 登录请求。 */
     public record LoginRequest(String username, String password) {
+    }
+
+    /** 注册请求。 */
+    public record RegisterRequest(String username, String password, String nickname) {
     }
 
     /** 密码编码器（只用来校验 BCrypt，不引入完整 Spring Security）。 */

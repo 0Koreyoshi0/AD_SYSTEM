@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { useAuth } from './composables/useAuth'
 
@@ -18,7 +18,7 @@ function signOut(): void {
         <div class="brand">
           <span class="brand-mark" aria-hidden="true">今</span>
           <span class="brand-text">
-            <span class="brand-name">今日新闻</span>
+            <span class="brand-name">今日快讯</span>
             <span class="brand-sub">每日新鲜资讯</span>
           </span>
         </div>

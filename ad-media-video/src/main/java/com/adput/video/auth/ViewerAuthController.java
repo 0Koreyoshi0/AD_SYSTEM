@@ -54,6 +54,39 @@ public class ViewerAuthController {
         if (viewer == null || !passwordEncoder.matches(request.password(), viewer.getPasswordHash())) {
             throw new BizException(ErrorCode.SIGN_INVALID, "用户名或密码错误");
         }
+        return ApiResult.ok(tokenOf(viewer));
+    }
+
+    /**
+     * 观众注册：账号 3-32 位字母数字下划线，口令至少 8 位，BCrypt 存储；
+     * 注册成功后直接返回登录态（与登录同结构）。
+     */
+    @PostMapping("/register")
+    public ApiResult<LoginResult> register(@RequestBody RegisterRequest request) {
+        if (request.username() == null || request.username().isBlank()
+                || request.password() == null || request.password().isBlank()) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "用户名与密码不能为空");
+        }
+        String name = request.username().trim();
+        if (!name.matches("[A-Za-z0-9_]{3,32}")) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "账号需为 3-32 位字母、数字或下划线");
+        }
+        if (request.password().length() < 8) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "密码至少 8 位");
+        }
+        if (viewerMapper.selectByUsername(name) != null) {
+            throw new BizException(ErrorCode.STATE_CONFLICT, "账号已被占用，请换一个");
+        }
+        Viewer viewer = new Viewer();
+        viewer.setUsername(name);
+        viewer.setNickname(request.nickname() == null || request.nickname().isBlank()
+                ? name : request.nickname().trim());
+        viewer.setPasswordHash(passwordEncoder.encode(request.password()));
+        viewerMapper.insert(viewer);
+        return ApiResult.ok(tokenOf(viewer));
+    }
+
+    private LoginResult tokenOf(Viewer viewer) {
         long now = System.currentTimeMillis();
         Map<String, Object> claims = new LinkedHashMap<>();
         claims.put("sub", viewer.getId());
@@ -61,11 +94,15 @@ public class ViewerAuthController {
         claims.put("uid", viewer.getPlatformUid());
         claims.put("iat", now);
         claims.put("exp", now + ttlMillis);
-        return ApiResult.ok(new LoginResult(JwtCodec.encode(claims, jwtSecret), viewer.getPlatformUid()));
+        return new LoginResult(JwtCodec.encode(claims, jwtSecret), viewer.getPlatformUid());
     }
 
     /** 登录请求。 */
     public record LoginRequest(String username, String password) {
+    }
+
+    /** 注册请求。 */
+    public record RegisterRequest(String username, String password, String nickname) {
     }
 
     /** 登录结果。 */

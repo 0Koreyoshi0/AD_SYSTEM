@@ -1,11 +1,21 @@
-<script setup lang="ts">
-import { reactive } from 'vue'
-import { RouterLink } from 'vue-router'
+﻿<script setup lang="ts">
+import { reactive, ref } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { BizError, request } from '../api/request'
+import { useAuth } from '../composables/useAuth'
+
+interface RegisterResponse {
+  token: string
+  uid: string
+}
 
 const form = reactive({ username: '', nickname: '', password: '', confirm: '' })
+const loading = ref(false)
+const router = useRouter()
+const { save } = useAuth()
 
-function submit(): void {
+async function submit(): Promise<void> {
   if (!form.username || !form.password) {
     ElMessage.warning('请输入账号和密码')
     return
@@ -14,7 +24,24 @@ function submit(): void {
     ElMessage.warning('两次输入的密码不一致')
     return
   }
-  ElMessage.info('注册功能暂未开放，敬请期待')
+  if (loading.value) {
+    return
+  }
+  loading.value = true
+  try {
+    const data = await request.post<RegisterResponse>('/api/viewer/register', {
+      username: form.username,
+      password: form.password,
+      nickname: form.nickname
+    })
+    save(data.token, { mid: 0, role: 'VIEWER', name: form.username, uid: data.uid })
+    ElMessage.success('注册成功')
+    void router.push('/')
+  } catch (e) {
+    ElMessage.error(e instanceof BizError ? e.message : '注册失败')
+  } finally {
+    loading.value = false
+  }
 }
 </script>
 
@@ -29,7 +56,7 @@ function submit(): void {
           </svg>
         </span>
         <span class="brand-text">
-          <span class="brand-name">短视频站</span>
+          <span class="brand-name">闪影视频</span>
           <span class="brand-sub">VIDEO</span>
         </span>
       </div>
@@ -48,7 +75,7 @@ function submit(): void {
           <el-input v-model="form.confirm" size="large" type="password" placeholder="确认密码" />
         </el-form-item>
         <el-form-item class="submit-item">
-          <el-button class="submit-btn" type="primary" size="large" @click="submit">注册</el-button>
+          <el-button class="submit-btn" type="primary" size="large" :loading="loading" @click="submit">注册</el-button>
         </el-form-item>
       </el-form>
       <div class="back-row">

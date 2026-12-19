@@ -65,6 +65,32 @@ public class ReaderAuthService {
         return new LoginResult(JwtCodec.encode(claims, jwtSecret), uid, degraded);
     }
 
+    /**
+     * 注册读者账号。账号 3-32 位字母数字下划线，口令至少 8 位，BCrypt 存储；
+     * 注册成功后直接登录（与 login 同结构，含首次绑定的平台 UID）。
+     */
+    public LoginResult register(String username, String password, String nickname) {
+        if (username == null || username.isBlank() || password == null || password.isBlank()) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "用户名与密码不能为空");
+        }
+        String name = username.trim();
+        if (!name.matches("[A-Za-z0-9_]{3,32}")) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "账号需为 3-32 位字母、数字或下划线");
+        }
+        if (password.length() < 8) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "密码至少 8 位");
+        }
+        if (readerMapper.selectByUsername(name) != null) {
+            throw new BizException(ErrorCode.STATE_CONFLICT, "账号已被占用，请换一个");
+        }
+        Reader reader = new Reader();
+        reader.setUsername(name);
+        reader.setNickname(nickname == null || nickname.isBlank() ? name : nickname.trim());
+        reader.setPasswordHash(passwordEncoder.encode(password));
+        readerMapper.insert(reader);
+        return login(name, password);
+    }
+
     /** 登录结果。 */
     public record LoginResult(String token, String uid, boolean degraded) {
     }

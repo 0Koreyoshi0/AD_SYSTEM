@@ -21,6 +21,6 @@ public class MallWebConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(mallAuthInterceptor)
                 .addPathPatterns("/api/mall/**")
-                .excludePathPatterns("/api/mall/login");
+                .excludePathPatterns("/api/mall/login", "/api/mall/register");
     }
 }

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -43,7 +43,7 @@ async function submit(): Promise<void> {
       <div class="brand-row">
         <span class="brand-mark" aria-hidden="true">今</span>
         <span class="brand-text">
-          <span class="brand-name">今日新闻</span>
+          <span class="brand-name">今日快讯</span>
           <span class="brand-sub">每日新鲜资讯</span>
         </span>
       </div>

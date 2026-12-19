@@ -48,6 +48,53 @@ public class MallAuthService {
         return userType == UserType.MERCHANT ? loginMerchant(name, password) : loginConsumer(name, password);
     }
 
+    /**
+     * 注册商家或消费者账号。两张表账号全局唯一：任一表已有同名账号都拒绝。
+     * 口令用 BCrypt 存储，注册成功后签发本站 JWT（与登录同结构），方便前端直接进入登录态。
+     */
+    public MallLoginResponse register(String username, String password, String userTypeRaw,
+                                      String merchantName, String nickname) {
+        if (isBlank(username) || isBlank(password)) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "用户名与密码不能为空");
+        }
+        String name = username.trim();
+        validateFormat(name, password);
+        UserType userType = parseType(userTypeRaw);
+        if (userType == null) {
+            userType = UserType.CONSUMER;
+        }
+        if (merchantMapper.selectByUsername(name) != null || consumerMapper.selectByUsername(name) != null) {
+            throw new BizException(ErrorCode.STATE_CONFLICT, "账号已被占用，请换一个");
+        }
+        String hash = passwordEncoder.encode(password);
+        if (userType == UserType.MERCHANT) {
+            Merchant merchant = new Merchant();
+            merchant.setUsername(name);
+            merchant.setMerchantName(isBlank(merchantName) ? name : merchantName.trim());
+            merchant.setPasswordHash(hash);
+            merchant.setStatus(1);
+            merchantMapper.insert(merchant);
+            return loginMerchant(name, password);
+        }
+        Consumer consumer = new Consumer();
+        consumer.setUsername(name);
+        consumer.setNickname(isBlank(nickname) ? name : nickname.trim());
+        consumer.setPasswordHash(hash);
+        consumer.setStatus(1);
+        consumerMapper.insert(consumer);
+        return loginConsumer(name, password);
+    }
+
+    /** 账号 3-32 位字母数字下划线；口令至少 8 位。 */
+    private void validateFormat(String username, String password) {
+        if (!username.matches("[A-Za-z0-9_]{3,32}")) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "账号需为 3-32 位字母、数字或下划线");
+        }
+        if (password.length() < 8) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "密码至少 8 位");
+        }
+    }
+
     private MallLoginResponse loginMerchant(String username, String password) {
         Merchant merchant = merchantMapper.selectByUsername(username);
         if (merchant == null || merchant.getStatus() == null || merchant.getStatus() == 0

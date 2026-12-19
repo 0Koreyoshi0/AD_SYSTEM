@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { useAuth } from './composables/useAuth'
 
@@ -23,7 +23,7 @@ function signOut(): void {
             </svg>
           </span>
           <span class="brand-text">
-            <span class="brand-name">短视频站</span>
+            <span class="brand-name">闪影视频</span>
             <span class="brand-sub">VIDEO</span>
           </span>
         </div>
