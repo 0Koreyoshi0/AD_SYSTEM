@@ -10,6 +10,7 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import com.adput.common.log.TraceIdInterceptor;
 import org.springframework.web.client.RestClient;
 
 import java.util.UUID;
@@ -29,7 +30,9 @@ public class NewsIdentityClient {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(TIMEOUT_MS);
         factory.setReadTimeout(TIMEOUT_MS);
-        this.restClient = builder.baseUrl(baseUrl).requestFactory(factory).build();
+        this.restClient = builder.baseUrl(baseUrl).requestFactory(factory)
+                .requestInterceptor(new TraceIdInterceptor())
+                .build();
         this.secret = secret;
     }
 

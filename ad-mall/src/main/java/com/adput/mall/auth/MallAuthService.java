@@ -41,11 +41,21 @@ public class MallAuthService {
         }
         String name = username.trim();
         UserType userType = parseType(userTypeRaw);
-        if (userType == null) {
-            return merchantMapper.selectByUsername(name) != null
-                    ? loginMerchant(name, password) : loginConsumer(name, password);
+        try {
+            MallLoginResponse response;
+            if (userType == null) {
+                response = merchantMapper.selectByUsername(name) != null
+                        ? loginMerchant(name, password) : loginConsumer(name, password);
+            } else {
+                response = userType == UserType.MERCHANT ? loginMerchant(name, password) : loginConsumer(name, password);
+            }
+            log.info("登录成功 site=mall username={} userType={} uid={} degraded={}",
+                    name, response.userType(), response.uid(), response.degraded());
+            return response;
+        } catch (BizException e) {
+            log.info("登录失败 site=mall username={} code={} reason={}", name, e.errorCode().code(), e.getMessage());
+            throw e;
         }
-        return userType == UserType.MERCHANT ? loginMerchant(name, password) : loginConsumer(name, password);
     }
 
     /**
@@ -64,6 +74,7 @@ public class MallAuthService {
             userType = UserType.CONSUMER;
         }
         if (merchantMapper.selectByUsername(name) != null || consumerMapper.selectByUsername(name) != null) {
+            log.info("注册失败 site=mall username={} reason=账号已被占用", name);
             throw new BizException(ErrorCode.STATE_CONFLICT, "账号已被占用，请换一个");
         }
         String hash = passwordEncoder.encode(password);
@@ -74,7 +85,9 @@ public class MallAuthService {
             merchant.setPasswordHash(hash);
             merchant.setStatus(1);
             merchantMapper.insert(merchant);
-            return loginMerchant(name, password);
+            MallLoginResponse response = loginMerchant(name, password);
+            log.info("注册成功 site=mall username={} userType=MERCHANT uid={}", name, response.uid());
+            return response;
         }
         Consumer consumer = new Consumer();
         consumer.setUsername(name);
@@ -82,7 +95,9 @@ public class MallAuthService {
         consumer.setPasswordHash(hash);
         consumer.setStatus(1);
         consumerMapper.insert(consumer);
-        return loginConsumer(name, password);
+        MallLoginResponse response = loginConsumer(name, password);
+        log.info("注册成功 site=mall username={} userType=CONSUMER uid={}", name, response.uid());
+        return response;
     }
 
     /** 账号 3-32 位字母数字下划线；口令至少 8 位。 */

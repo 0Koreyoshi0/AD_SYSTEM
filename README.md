@@ -64,6 +64,13 @@ flowchart LR
 JDK 21 · Spring Boot 3.3.0 · MyBatis-Plus 3.5.7 · MySQL 8.0 · JUnit 5 + MockMvc + JsonPath · BCrypt（`spring-security-crypto`）
 Maven 使用项目内包装 `scripts/mvn21.cmd`（临时把 `JAVA_HOME` 指向 JDK 21，**不改全局环境变量**），依赖仓库放在项目内 `.m2repo/`。
 
+### 日志与链路追踪
+
+- 4 个服务都用 Logback 输出 **JSON 单行**日志，写到各自工作目录下的 `logs/<app>-info.log`（14 天）与 `logs/<app>-error.log`（30 天），同时输出到 stdout（systemd journald / `start-all.cmd` 重定向可看）。
+- 每个请求进入时，`TraceIdFilter` 读取或生成 `X-Trace-Id` 写入 MDC 并回写响应头；响应体 `ApiResult.traceId` 同步回填（`TraceIdResponseAdvice`），前端 F12 里能直接看到。
+- 站点之间调平台时（`RestClient` 出站）自动带 `X-Trace-Id`，可以按同一个号把电商/图文/视频与平台的日志串起来。
+- 查日志：`grep '"traceId":"<traceId>"' logs/*.log`（Windows：`Select-String -Path logs\*.log -Pattern '"traceId":"<traceId>"'`）。
+
 ## 五、快速开始
 
 ### 演示账号（口令统一 `Admin@123`，仅本地实验环境）
@@ -103,7 +110,7 @@ cmd /c scripts\mvn21.cmd -B -DskipTests package
 ## 六、测试
 
 ```powershell
-cmd /c scripts\mvn21.cmd -B test          # 全仓后端：5 个模块 251 个用例
+cmd /c scripts\mvn21.cmd -B test          # 全仓后端：5 个模块 276 个用例
 cmd /c scripts\mvn21.cmd -B -pl ad-platform -am test   # 只跑某个模块
 npm --prefix web run test:unit            # 前端：4 个应用 87 个用例（Vitest + jsdom）
 ```

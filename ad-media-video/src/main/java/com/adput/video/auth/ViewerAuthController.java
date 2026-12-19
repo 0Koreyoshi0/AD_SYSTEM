@@ -11,6 +11,8 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,6 +33,8 @@ import java.util.Map;
 @RequestMapping("/api/viewer")
 public class ViewerAuthController {
 
+    private static final Logger log = LoggerFactory.getLogger(ViewerAuthController.class);
+
     private final ViewerMapper viewerMapper;
     private final PasswordEncoder passwordEncoder;
     private final String jwtSecret;
@@ -50,11 +54,15 @@ public class ViewerAuthController {
         if (request.username() == null || request.password() == null) {
             throw new BizException(ErrorCode.PARAM_INVALID, "用户名与密码不能为空");
         }
-        Viewer viewer = viewerMapper.selectByUsername(request.username().trim());
+        String name = request.username().trim();
+        Viewer viewer = viewerMapper.selectByUsername(name);
         if (viewer == null || !passwordEncoder.matches(request.password(), viewer.getPasswordHash())) {
+            log.info("登录失败 site=video username={} reason=用户名或密码错误", name);
             throw new BizException(ErrorCode.SIGN_INVALID, "用户名或密码错误");
         }
-        return ApiResult.ok(tokenOf(viewer));
+        LoginResult result = tokenOf(viewer);
+        log.info("登录成功 site=video username={} uid={}", name, result.uid());
+        return ApiResult.ok(result);
     }
 
     /**
@@ -75,6 +83,7 @@ public class ViewerAuthController {
             throw new BizException(ErrorCode.PARAM_INVALID, "密码至少 8 位");
         }
         if (viewerMapper.selectByUsername(name) != null) {
+            log.info("注册失败 site=video username={} reason=账号已被占用", name);
             throw new BizException(ErrorCode.STATE_CONFLICT, "账号已被占用，请换一个");
         }
         Viewer viewer = new Viewer();
@@ -83,7 +92,9 @@ public class ViewerAuthController {
                 ? name : request.nickname().trim());
         viewer.setPasswordHash(passwordEncoder.encode(request.password()));
         viewerMapper.insert(viewer);
-        return ApiResult.ok(tokenOf(viewer));
+        LoginResult result = tokenOf(viewer);
+        log.info("注册成功 site=video username={} uid={}", name, result.uid());
+        return ApiResult.ok(result);
     }
 
     private LoginResult tokenOf(Viewer viewer) {

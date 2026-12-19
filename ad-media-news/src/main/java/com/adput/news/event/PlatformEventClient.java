@@ -11,6 +11,7 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import com.adput.common.log.TraceIdInterceptor;
 import org.springframework.web.client.RestClient;
 
 import java.util.List;
@@ -33,7 +34,9 @@ public class PlatformEventClient {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(CONNECT_TIMEOUT_MS);
         factory.setReadTimeout(READ_TIMEOUT_MS);
-        this.restClient = builder.baseUrl(baseUrl).requestFactory(factory).build();
+        this.restClient = builder.baseUrl(baseUrl).requestFactory(factory)
+                .requestInterceptor(new TraceIdInterceptor())
+                .build();
         this.secret = secret;
     }
 

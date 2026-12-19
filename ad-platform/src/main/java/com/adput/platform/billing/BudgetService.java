@@ -37,7 +37,8 @@ public class BudgetService {
         }
         int rows = adMapper.deductBudget(adId, cost);
         if (rows == 0) {
-            log.info("预算不足，拒绝扣费：ad={}, cost={}", adId, cost);
+            log.info("预算不足，拒绝扣费：ad={}, cost={}, bizType={}, refEventId={}",
+                    adId, cost, bizType, refEventId);
             adStateService.markExhausted(adId);
             return false;
         }

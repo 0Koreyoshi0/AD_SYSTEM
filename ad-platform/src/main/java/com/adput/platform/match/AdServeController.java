@@ -76,8 +76,12 @@ public class AdServeController {
         }
 
         AdServeService.Decision decision = adServeService.decide(slot, code, uid, region, hourOfDay, limit);
+        int costMs = (int) (System.currentTimeMillis() - start);
         writeLog(requestId, code, uid, decision.candidateCnt(), decision.invitedCnt(),
-                decision.items(), decision.reason(), (int) (System.currentTimeMillis() - start));
+                decision.items(), decision.reason(), costMs);
+        log.info("投放决策 site={} slot={} uid={} returned={} fallback={} reason={} costMs={} requestId={}",
+                siteCode, code, uid, decision.items().size(), decision.fallback(), decision.reason(),
+                costMs, requestId);
         return ApiResult.ok(new AdServeResponse(requestId, decision.fallback(), decision.items()));
     }
 

@@ -1,0 +1,4 @@
+<configuration>
+    <property name="APP_NAME" value="ad-media-video"/>
+    <include resource="logback-template.xml"/>
+</configuration>

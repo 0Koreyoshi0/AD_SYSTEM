@@ -108,7 +108,7 @@ public class EventService {
                 }
             }
         }
-        log.debug("事件接入 site={} accepted={} duplicated={} rejected={} cost={}",
+        log.info("事件接入 site={} accepted={} duplicated={} rejected={} cost={}",
                 siteCode, accepted, duplicated, rejected, totalCost);
         return new AdEventBatchResult(accepted, duplicated, rejected, totalCost);
     }

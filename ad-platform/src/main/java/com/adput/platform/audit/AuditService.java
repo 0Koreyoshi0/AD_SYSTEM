@@ -5,6 +5,8 @@ import com.adput.common.constant.AdStatus;
 import com.adput.common.exception.BizException;
 import com.adput.platform.ad.mapper.AdMapper;
 import com.adput.platform.ad.model.Ad;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +17,8 @@ import java.time.LocalDateTime;
  */
 @Service
 public class AuditService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuditService.class);
 
     private final AdMapper adMapper;
     private final AdAuditLogMapper adAuditLogMapper;
@@ -53,14 +57,16 @@ public class AuditService {
         patch.setVersion(ad.getVersion() == null ? 1 : ad.getVersion() + 1);
         adMapper.updateById(patch);
 
-        AdAuditLog log = new AdAuditLog();
-        log.setAdId(adId);
-        log.setAuditorId(auditorId == null ? 0L : auditorId);
-        log.setAction(pass ? "PASS" : "REJECT");
-        log.setReason(reason);
-        log.setCreatedAt(now);
-        adAuditLogMapper.insert(log);
+        AdAuditLog auditLog = new AdAuditLog();
+        auditLog.setAdId(adId);
+        auditLog.setAuditorId(auditorId == null ? 0L : auditorId);
+        auditLog.setAction(pass ? "PASS" : "REJECT");
+        auditLog.setReason(reason);
+        auditLog.setCreatedAt(now);
+        adAuditLogMapper.insert(auditLog);
 
+        log.info("广告审核 adId={} action={} status={} auditorId={} reason={}",
+                adId, pass ? "PASS" : "REJECT", target.name(), auditorId, pass ? "" : reason);
         return new AuditResult(adId, target.name(), now);
     }
 

@@ -1,6 +1,8 @@
 package com.adput.news.auth;
 
 import com.adput.common.jwt.JwtCodec;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -14,6 +16,8 @@ import java.util.Map;
 /** 读者登录：本站 JWT + 首次登录绑定平台 UID（平台不可达则降级）。 */
 @Service
 public class ReaderAuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(ReaderAuthService.class);
 
     private final ReaderMapper readerMapper;
     private final NewsIdentityClient identityClient;
@@ -36,8 +40,10 @@ public class ReaderAuthService {
         if (username == null || username.isBlank() || password == null || password.isBlank()) {
             throw new BizException(ErrorCode.PARAM_INVALID, "用户名与密码不能为空");
         }
-        Reader reader = readerMapper.selectByUsername(username.trim());
+        String name = username.trim();
+        Reader reader = readerMapper.selectByUsername(name);
         if (reader == null || !passwordEncoder.matches(password, reader.getPasswordHash())) {
+            log.info("登录失败 site=news username={} reason=用户名或密码错误", name);
             throw new BizException(ErrorCode.SIGN_INVALID, "用户名或密码错误");
         }
         String uid = reader.getPlatformUid();
@@ -62,6 +68,7 @@ public class ReaderAuthService {
         claims.put("uid", uid);
         claims.put("iat", now);
         claims.put("exp", now + ttlMillis);
+        log.info("登录成功 site=news username={} uid={} degraded={}", name, uid, degraded);
         return new LoginResult(JwtCodec.encode(claims, jwtSecret), uid, degraded);
     }
 
@@ -81,6 +88,7 @@ public class ReaderAuthService {
             throw new BizException(ErrorCode.PARAM_INVALID, "密码至少 8 位");
         }
         if (readerMapper.selectByUsername(name) != null) {
+            log.info("注册失败 site=news username={} reason=账号已被占用", name);
             throw new BizException(ErrorCode.STATE_CONFLICT, "账号已被占用，请换一个");
         }
         Reader reader = new Reader();
@@ -88,7 +96,9 @@ public class ReaderAuthService {
         reader.setNickname(nickname == null || nickname.isBlank() ? name : nickname.trim());
         reader.setPasswordHash(passwordEncoder.encode(password));
         readerMapper.insert(reader);
-        return login(name, password);
+        LoginResult result = login(name, password);
+        log.info("注册成功 site=news username={} uid={}", name, result.uid());
+        return result;
     }
 
     /** 登录结果。 */
