@@ -13,7 +13,7 @@ const USER_KEY = 'adput.user'
 
 function readUser(): AuthUser | null {
   try {
-    const raw = localStorage.getItem(USER_KEY)
+    const raw = sessionStorage.getItem(USER_KEY)
     return raw ? (JSON.parse(raw) as AuthUser) : null
   } catch {
     return null
@@ -30,14 +30,14 @@ export function useAuth() {
 
   function save(token: string, user: AuthUser): void {
     setToken(token)
-    localStorage.setItem(USER_KEY, JSON.stringify(user))
+    sessionStorage.setItem(USER_KEY, JSON.stringify(user))
     tokenRef.value = token
     userRef.value = user
   }
 
   function logout(): void {
     clearToken()
-    localStorage.removeItem(USER_KEY)
+    sessionStorage.removeItem(USER_KEY)
     tokenRef.value = ''
     userRef.value = null
   }

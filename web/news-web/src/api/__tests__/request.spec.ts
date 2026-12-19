@@ -27,7 +27,7 @@ function errorAdapter(status: number, body: unknown): AxiosAdapter {
 
 describe('api/request', () => {
   beforeEach(() => {
-    localStorage.clear()
+    sessionStorage.clear()
     setUnauthorizedHandler(() => {})
   })
 
