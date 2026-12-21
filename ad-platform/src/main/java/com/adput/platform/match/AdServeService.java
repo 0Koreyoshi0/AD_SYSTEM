@@ -204,8 +204,9 @@ public class AdServeService {
             return List.of();
         }
         try {
-            return interestService.servingTags(uid).stream()
-                    .map(tag -> new InterestTag(tag.tagType(), tag.tagValue(), tag.weight()))
+            // 带上活跃时间：排序时「最近看过的商品」优先，避免被出价高的老兴趣挤掉
+            return interestService.servingTagsWithTime(uid).stream()
+                    .map(tag -> new InterestTag(tag.tagType(), tag.tagValue(), tag.weight(), tag.lastActiveAt()))
                     .collect(Collectors.toList());
         } catch (BizException e) {
             // 档案不存在等业务异常一律按「无兴趣」处理：出广告不能因为画像缺失而失败
@@ -222,8 +223,8 @@ public class AdServeService {
             return List.of();
         }
         try {
-            return interestService.sessionTags(uid).stream()
-                    .map(tag -> new InterestTag(tag.tagType(), tag.tagValue(), tag.weight()))
+            return interestService.sessionTagsWithTime(uid).stream()
+                    .map(tag -> new InterestTag(tag.tagType(), tag.tagValue(), tag.weight(), tag.lastActiveAt()))
                     .collect(Collectors.toList());
         } catch (BizException e) {
             return List.of();

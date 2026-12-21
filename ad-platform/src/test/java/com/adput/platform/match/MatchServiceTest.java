@@ -4,6 +4,7 @@ import com.adput.common.dto.AdTarget;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -19,6 +20,10 @@ class MatchServiceTest {
 
     private static InterestTag tag(String type, String value, String weight) {
         return new InterestTag(type, value, new BigDecimal(weight));
+    }
+
+    private static InterestTag tag(String type, String value, String weight, LocalDateTime lastActiveAt) {
+        return new InterestTag(type, value, new BigDecimal(weight), lastActiveAt);
     }
 
     @Test
@@ -82,5 +87,36 @@ class MatchServiceTest {
 
         assertEquals(2, ranked.size());
         assertTrue(ranked.get(0).score() >= ranked.get(1).score(), "必须按 score 降序");
+    }
+
+    @Test
+    void rank_命中标签越近期_越优先_即便出价更低() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 22, 10, 0);
+        // 手机：1 小时前看的，出价最高；炒锅：刚刚看的，出价低
+        AdCandidate phone = candidate(1L, "12.50", 108, 19,
+                new AdTarget(List.of(), List.of("手机"), List.of(), List.of()));
+        AdCandidate wok = candidate(5L, "8.00", 30, 5,
+                new AdTarget(List.of(), List.of("炒锅"), List.of(), List.of()));
+        List<InterestTag> tags = List.of(
+                tag("KEYWORD", "手机", "85", now.minusHours(1)),
+                tag("KEYWORD", "炒锅", "100", now.minusMinutes(1)));
+
+        List<ScoredAd> ranked = MatchService.rank(List.of(phone, wok), tags, 10);
+
+        assertEquals(5L, ranked.get(0).adId(), "最近看过的商品应优先，而不是出价最高的");
+        assertEquals(1L, ranked.get(1).adId());
+    }
+
+    @Test
+    void rank_都没命中时_按评分排() {
+        AdCandidate cheap = candidate(2L, "5.00", 0, 0,
+                new AdTarget(List.of(), List.of("平板"), List.of(), List.of()));
+        AdCandidate pricey = candidate(3L, "12.50", 0, 0,
+                new AdTarget(List.of(), List.of("耳机"), List.of(), List.of()));
+
+        List<ScoredAd> ranked = MatchService.rank(List.of(cheap, pricey),
+                List.of(tag("KEYWORD", "手机", "100")), 10);
+
+        assertEquals(3L, ranked.get(0).adId(), "都不命中时按评分（出价高者先）");
     }
 }

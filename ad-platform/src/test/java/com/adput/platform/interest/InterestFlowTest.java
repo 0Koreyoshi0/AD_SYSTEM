@@ -3,7 +3,10 @@ package com.adput.platform.interest;
 import com.adput.platform.support.AdDbTestSupport;
 
 import com.adput.common.sign.SignUtil;
+import com.adput.platform.identity.mapper.UserProfileMapper;
+import com.adput.platform.identity.model.UserProfile;
 import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +17,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.util.UUID;
+
+import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,10 +35,31 @@ class InterestFlowTest extends AdDbTestSupport {
 
     private static final String MALL_SITE = "mall";
     private static final String MALL_SECRET = "mall_secret_dev_change_me";
-    private static final String UID = "U100001";
+    /**
+     * 专用测试 UID：以前用 U100001（可能是真实演示账号），行为上报会把真实用户的
+     * 兴趣权重与最近活跃时间改掉。专用 UID 由 {@link AdDbTestSupport} 按 id 清理。
+     */
+    private static final String UID = "U_INTEREST_FLOW_TEST";
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private UserProfileMapper userProfileMapper;
+
+    @BeforeEach
+    void prepareUid() {
+        if (userProfileMapper.selectByUid(UID) != null) {
+            return;
+        }
+        UserProfile profile = new UserProfile();
+        profile.setUid(UID);
+        profile.setNickname("兴趣流转测试");
+        profile.setSourceSite(MALL_SITE);
+        profile.setLocalUserId("test-interest-flow");
+        profile.setCreatedAt(LocalDateTime.now());
+        userProfileMapper.insert(profile);
+    }
 
     private MockHttpServletRequestBuilder signed(MockHttpServletRequestBuilder builder, String siteCode,
                                                  String secret, String uid) {

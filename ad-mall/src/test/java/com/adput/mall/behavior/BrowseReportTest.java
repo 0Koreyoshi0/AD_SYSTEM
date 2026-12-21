@@ -42,8 +42,27 @@ class BrowseReportTest extends MallDbTestSupport {
     private static HttpServer stub;
     private static int stubPort;
 
+    /** 用例专用消费者账号（跑完删掉，别把开发库堆满测试账号）。 */
+    private static final String CONSUMER = "browse_probe_user";
+
+    /** 桩平台给新账号签发的全局 UID。 */
+    private static final String STUB_UID = "U900900";
+
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private javax.sql.DataSource dataSource;
+
+    @org.junit.jupiter.api.AfterEach
+    void dropConsumer() {
+        try (java.sql.Connection c = dataSource.getConnection();
+             java.sql.Statement s = c.createStatement()) {
+            s.executeUpdate("DELETE FROM consumer WHERE username = '" + CONSUMER + "'");
+        } catch (Exception ignored) {
+            // 清理失败不影响用例结论
+        }
+    }
 
     @Autowired
     private BrowseLogMapper browseLogMapper;
@@ -61,6 +80,16 @@ class BrowseReportTest extends MallDbTestSupport {
                         .getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().add("Content-Type", "application/json;charset=UTF-8");
                 exchange.sendResponseHeaders(PLATFORM_STATUS.get(), bytes.length);
+                exchange.getResponseBody().write(bytes);
+                exchange.close();
+            });
+            // 注册消费者会先换全局 UID；桩也要应答身份签发，否则新账号 uid 为空、埋点被跳过
+            stub.createContext("/openapi/identity/issue", exchange -> {
+                byte[] bytes = ("{\"code\":0,\"msg\":\"ok\",\"data\":{\"uid\":\"" + STUB_UID
+                        + "\",\"ticket\":\"stub-ticket\",\"expireAt\":4102416000000}}")
+                        .getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().add("Content-Type", "application/json;charset=UTF-8");
+                exchange.sendResponseHeaders(200, bytes.length);
                 exchange.getResponseBody().write(bytes);
                 exchange.close();
             });
@@ -82,7 +111,11 @@ class BrowseReportTest extends MallDbTestSupport {
     }
 
     private String consumerToken() throws Exception {
-        String body = "{\"username\":\"consumer1\",\"password\":\"Admin@123\",\"userType\":\"CONSUMER\"}";
+        // 基线库不再预置 consumer1（演示时由人自己注册），用例自己准备一个专用消费者账号
+        String register = "{\"username\":\"" + CONSUMER + "\",\"password\":\"Admin@123\","
+                + "\"userType\":\"CONSUMER\",\"nickname\":\"埋点测试\"}";
+        mockMvc.perform(post("/api/mall/register").contentType(MediaType.APPLICATION_JSON).content(register));
+        String body = "{\"username\":\"" + CONSUMER + "\",\"password\":\"Admin@123\",\"userType\":\"CONSUMER\"}";
         String json = mockMvc.perform(post("/api/mall/login").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
@@ -117,6 +150,7 @@ class BrowseReportTest extends MallDbTestSupport {
     @Test
     void 详情页_登录后浏览_写一条browseLog() throws Exception {
         String token = consumerToken();
+        long consumerId = consumerId();
         mockMvc.perform(get("/api/public/product/2").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
 
@@ -125,12 +159,22 @@ class BrowseReportTest extends MallDbTestSupport {
         while (System.currentTimeMillis() < deadline && !found) {
             found = browseLogMapper.selectCount(
                     new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<BrowseLog>()
-                            .eq("product_id", 2).eq("consumer_id", 1)) > 0;
+                            .eq("product_id", 2).eq("consumer_id", consumerId)) > 0;
             if (!found) {
                 Thread.sleep(50);
             }
         }
         assertTrue(found, "详情页应写入一条 browse_log");
+    }
+
+    /** 用例账号的真实自增 id（基线库不再有 id=1 的种子消费者）。 */
+    private long consumerId() throws Exception {
+        try (java.sql.Connection c = dataSource.getConnection();
+             java.sql.Statement s = c.createStatement();
+             java.sql.ResultSet rs = s.executeQuery(
+                     "SELECT id FROM consumer WHERE username = '" + CONSUMER + "'")) {
+            return rs.next() ? rs.getLong(1) : -1L;
+        }
     }
 
     @Test

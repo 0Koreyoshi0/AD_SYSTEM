@@ -37,6 +37,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>长期权重都封顶 100 时，旧口径只能靠出价决胜——用户最近看的是家纺，却因为手机出价更高
  * 一直出手机。这里锁定新口径：会话层压过出价；同站第二个位再从长期层拿一条不同的。</p>
+ *
+ * <p><b>用独立测试 UID</b>：用例里的 upsert 会改兴趣权重与活跃时间，
+ * 拿真实演示账号当载体就把人家画像改坏了；专用 UID 跑完由 {@link AdDbTestSupport} 按 id 清理。</p>
  */
 @Tag("db")
 @SpringBootTest
@@ -49,7 +52,7 @@ class AdServeSessionTierTest extends AdDbTestSupport {
 
     private static final long NEWS_SITE_ID = 2L;
 
-    private static final String UID = "U100001";
+    private static final String UID = "U_SESSION_TIER_TEST";
 
     @Autowired
     private MockMvc mockMvc;
@@ -64,6 +67,9 @@ class AdServeSessionTierTest extends AdDbTestSupport {
     private UserInterestMapper userInterestMapper;
 
     @Autowired
+    private com.adput.platform.identity.mapper.UserProfileMapper userProfileMapper;
+
+    @Autowired
     private InterestService interestService;
 
     @Autowired
@@ -71,10 +77,8 @@ class AdServeSessionTierTest extends AdDbTestSupport {
 
     @Test
     void serve_会话层压过出价_同站第二位从长期层拿不同广告() throws Exception {
-        List<UserInterest> backup = userInterestMapper.selectTopByUid(UID, 100);
-        for (UserInterest row : backup) {
-            userInterestMapper.deleteByUidTag(UID, row.getTagType(), row.getTagValue());
-        }
+        ensureProfile();
+        clearInterests();
         // 长期画像：手机(类目4) 与 家纺(类目9) 都是满分 100，且都在会话有效期之外
         userInterestMapper.upsert(UID, "CATEGORY", "4", new BigDecimal("100"), LocalDateTime.now().minusMinutes(40));
         userInterestMapper.upsert(UID, "CATEGORY", "9", new BigDecimal("100"), LocalDateTime.now().minusMinutes(40));
@@ -110,13 +114,27 @@ class AdServeSessionTierTest extends AdDbTestSupport {
             adMapper.deleteById(phone);
             adSlotMapper.deleteById(banner.getId());
             adSlotMapper.deleteById(sidebar.getId());
-            for (UserInterest row : userInterestMapper.selectTopByUid(UID, 100)) {
-                userInterestMapper.deleteByUidTag(UID, row.getTagType(), row.getTagValue());
-            }
-            for (UserInterest row : backup) {
-                userInterestMapper.upsert(UID, row.getTagType(), row.getTagValue(),
-                        row.getWeight(), row.getLastActiveAt());
-            }
+            clearInterests();
+        }
+    }
+
+    /** 专用测试 UID 需要先建档，行为上报与投放才认它（跑完按 id 清理）。 */
+    private void ensureProfile() {
+        if (userProfileMapper.selectByUid(UID) != null) {
+            return;
+        }
+        var profile = new com.adput.platform.identity.model.UserProfile();
+        profile.setUid(UID);
+        profile.setNickname("会话分层测试");
+        profile.setSourceSite(NEWS_SITE);
+        profile.setLocalUserId("test-session-tier");
+        profile.setCreatedAt(LocalDateTime.now());
+        userProfileMapper.insert(profile);
+    }
+
+    private void clearInterests() {
+        for (UserInterest row : userInterestMapper.selectTopByUid(UID, 100)) {
+            userInterestMapper.deleteByUidTag(UID, row.getTagType(), row.getTagValue());
         }
     }
 

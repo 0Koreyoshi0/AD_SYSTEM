@@ -48,7 +48,7 @@ class AdServeRecentIntentTest extends AdDbTestSupport {
 
     private static final long NEWS_SITE_ID = 2L;
 
-    private static final String UID = "U100001";
+    private static final String UID = "U_RECENT_INTENT_TEST";
 
     @Autowired
     private MockMvc mockMvc;
@@ -68,14 +68,13 @@ class AdServeRecentIntentTest extends AdDbTestSupport {
     @Autowired
     private DataSource dataSource;
 
+    @Autowired
+    private com.adput.platform.identity.mapper.UserProfileMapper userProfileMapper;
+
     @Test
     void serve_最近浏览的新类目_一次即压过更久以前的高权重() throws Exception {
-        // 画像也与演示数据隔离：先备份该用户全部标签并清空，用例结束再还原，
-        // 否则「演示库里刚浏览过别的类目」会让最近意图判定失真
-        List<UserInterest> backup = userInterestMapper.selectTopByUid(UID, 100);
-        for (UserInterest row : backup) {
-            userInterestMapper.deleteByUidTag(UID, row.getTagType(), row.getTagValue());
-        }
+        ensureProfile();
+        clearInterests();
         // 长期画像：类目 9（棉）75，40 分钟前活跃 → 已超出会话有效期，按 75 计
         userInterestMapper.upsert(UID, "CATEGORY", "9", new BigDecimal("75"),
                 LocalDateTime.now().minusMinutes(40));
@@ -105,14 +104,27 @@ class AdServeRecentIntentTest extends AdDbTestSupport {
             adMapper.deleteById(cotton);
             adMapper.deleteById(pan);
             adSlotMapper.deleteById(slot.getId());
-            // 还原演示画像：先清掉用例写进去的，再回放备份
-            for (UserInterest row : userInterestMapper.selectTopByUid(UID, 100)) {
-                userInterestMapper.deleteByUidTag(UID, row.getTagType(), row.getTagValue());
-            }
-            for (UserInterest row : backup) {
-                userInterestMapper.upsert(UID, row.getTagType(), row.getTagValue(),
-                        row.getWeight(), row.getLastActiveAt());
-            }
+            clearInterests();
+        }
+    }
+
+    /** 专用测试 UID 需要先建档（跑完按 id 清理，不碰真实用户画像）。 */
+    private void ensureProfile() {
+        if (userProfileMapper.selectByUid(UID) != null) {
+            return;
+        }
+        var profile = new com.adput.platform.identity.model.UserProfile();
+        profile.setUid(UID);
+        profile.setNickname("最近意图测试");
+        profile.setSourceSite(NEWS_SITE);
+        profile.setLocalUserId("test-recent-intent");
+        profile.setCreatedAt(LocalDateTime.now());
+        userProfileMapper.insert(profile);
+    }
+
+    private void clearInterests() {
+        for (UserInterest row : userInterestMapper.selectTopByUid(UID, 100)) {
+            userInterestMapper.deleteByUidTag(UID, row.getTagType(), row.getTagValue());
         }
     }
 

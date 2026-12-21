@@ -101,16 +101,29 @@ public class InterestService {
      * 放大只抬不压、会话过期自然回落，详见 {@link RecencyWeights}。</p>
      */
     public List<InterestTagDto> servingTags(String uid) {
+        return servingTagsWithTime(uid).stream()
+                .map(tag -> new InterestTagDto(tag.tagType(), tag.tagValue(), tag.weight()))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * 投放打分专用标签 + 各自最近活跃时间。
+     *
+     * <p>时间用于「最近看过的商品优先」排序：出价再高，只要是很久以前看的兴趣，
+     * 也会排到刚看过的商品后面。</p>
+     */
+    public List<ServingTagDto> servingTagsWithTime(String uid) {
         ensureUidKnown(uid);
         LocalDateTime now = LocalDateTime.now();
         List<UserInterest> rows = userInterestMapper.selectTopByUid(uid, TOP_TAGS);
         LocalDateTime latest = latestActive(rows);
         return rows.stream()
-                .map(row -> new InterestTagDto(row.getTagType(), row.getTagValue(),
+                .map(row -> new ServingTagDto(row.getTagType(), row.getTagValue(),
                         BigDecimal.valueOf(RecencyWeights.amplify(
                                         row.getWeight() == null ? 0d : row.getWeight().doubleValue(),
                                         row.getLastActiveAt(), latest, now, recentWindowMinutes))
-                                .setScale(2, java.math.RoundingMode.HALF_UP)))
+                                .setScale(2, java.math.RoundingMode.HALF_UP),
+                        row.getLastActiveAt()))
                 .collect(Collectors.toList());
     }
 
@@ -121,14 +134,22 @@ public class InterestService {
      * 会话过期后返回空列表，投放自动回落到长期画像。</p>
      */
     public List<InterestTagDto> sessionTags(String uid) {
+        return sessionTagsWithTime(uid).stream()
+                .map(tag -> new InterestTagDto(tag.tagType(), tag.tagValue(), tag.weight()))
+                .collect(Collectors.toList());
+    }
+
+    /** 会话标签 + 活跃时间（同一次上报的标签共用一个时间）。 */
+    public List<ServingTagDto> sessionTagsWithTime(String uid) {
         ensureUidKnown(uid);
         LocalDateTime now = LocalDateTime.now();
         List<UserInterest> rows = userInterestMapper.selectTopByUid(uid, TOP_TAGS);
         LocalDateTime latest = latestActive(rows);
         return rows.stream()
                 .filter(row -> RecencyWeights.inBurst(row.getLastActiveAt(), latest, now, recentWindowMinutes))
-                .map(row -> new InterestTagDto(row.getTagType(), row.getTagValue(),
-                        BigDecimal.valueOf(RecencyWeights.PEAK).setScale(2, java.math.RoundingMode.HALF_UP)))
+                .map(row -> new ServingTagDto(row.getTagType(), row.getTagValue(),
+                        BigDecimal.valueOf(RecencyWeights.PEAK).setScale(2, java.math.RoundingMode.HALF_UP),
+                        row.getLastActiveAt()))
                 .collect(Collectors.toList());
     }
 
