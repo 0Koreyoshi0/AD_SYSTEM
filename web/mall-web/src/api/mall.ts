@@ -1,4 +1,4 @@
-import { request } from './request'
+import { getToken, request } from './request'
 
 export interface PageView<T> {
   records: T[]
@@ -120,8 +120,16 @@ export function adStat(id: number, from?: string, to?: string): Promise<unknown>
   return request.get<unknown>(`/api/mall/ad/${id}/stat`, { from, to })
 }
 
-/** 商品详情打开即上报一次浏览行为；失败静默，不能影响用户看商品。 */
+/**
+ * 商品详情打开即上报一次浏览行为；失败静默，不能影响用户看商品。
+ *
+ * <p>未登录直接跳过：没有全局 UID 就没有画像可算，而且这个接口要求登录态，
+ * 硬发会拿到 401、被全局处理器踢到登录页——那样「未登录也能看商品详情」就废了。</p>
+ */
 export async function reportBrowse(productId: number, staySeconds = 0): Promise<void> {
+  if (!getToken()) {
+    return
+  }
   try {
     await request.post('/api/mall/browse', { productId, staySeconds })
   } catch {

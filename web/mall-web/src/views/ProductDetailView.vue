@@ -3,10 +3,12 @@ import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { publicProduct, reportBrowse, type ProductView } from '../api/mall'
+import { useAuth } from '../composables/useAuth'
 
 const route = useRoute()
 const product = ref<ProductView | null>(null)
 const loading = ref(false)
+const { isLoggedIn } = useAuth()
 
 onMounted(async () => {
   const id = Number(route.params.id)
@@ -21,7 +23,7 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-  // 打开详情即上报浏览行为（后端异步转发平台，失败不影响页面）
+  // 登录后打开详情即上报浏览行为（未登录不报：没有 UID 就没有画像，也不能让 401 把人踢去登录）
   void reportBrowse(id, 45)
 })
 </script>
@@ -57,7 +59,8 @@ onMounted(async () => {
           </p>
           <p class="info-note">
             <span class="info-icon" aria-hidden="true">i</span>
-            <span>打开本页已上报一次浏览行为，用于广告定向画像。</span>
+            <span v-if="isLoggedIn">打开本页已上报一次浏览行为，用于广告定向画像。</span>
+            <span v-else>当前未登录，本次浏览不会计入偏好画像；登录后浏览才会影响推荐。</span>
           </p>
         </div>
       </div>
