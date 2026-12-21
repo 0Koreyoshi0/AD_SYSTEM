@@ -8,6 +8,8 @@ import { showPlaceholder } from '../composables/usePlaceholder'
 
 const articles = ref<Article[]>([])
 const loading = ref(false)
+const keyword = ref('')
+const searched = ref('')
 const banner = useAdSlot('news_banner')
 /** 侧栏位：与头条同属图文站，互斥规则保证两条广告不同 */
 const sidebar = useAdSlot('news_sidebar')
@@ -32,15 +34,31 @@ function watchVisibility(el: Element | null, adId: number, report: (id: number) 
   observers.push(observer)
 }
 
-onMounted(async () => {
+async function load(q = ''): Promise<void> {
   loading.value = true
   try {
-    articles.value = (await newsList(1, 10)).records
+    articles.value = (await newsList(1, 10, q)).records
+    searched.value = q
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : '加载文章失败')
   } finally {
     loading.value = false
   }
+}
+
+function onSearch(): void {
+  void load(keyword.value.trim())
+}
+
+function clearSearch(): void {
+  keyword.value = ''
+  if (searched.value !== '') {
+    void load('')
+  }
+}
+
+onMounted(async () => {
+  await load()
   await banner.load()
   await sidebar.load()
 })
@@ -54,13 +72,18 @@ onMounted(async () => {
         今日要闻
       </span>
       <nav class="channels">
-        <span
-          v-for="(cat, i) in Array.from(new Set(articles.map((a) => a.category)))"
-          :key="cat"
-          class="channel"
-          :class="{ active: i === 0 }"
-        >{{ cat }}</span>
+        <span class="channel active">推荐</span>
       </nav>
+      <form class="channel-search" @submit.prevent="onSearch">
+        <input
+          v-model="keyword"
+          type="search"
+          class="channel-search-input"
+          placeholder="搜索新闻标题或摘要"
+          aria-label="搜索新闻"
+        />
+        <button type="submit" class="channel-search-btn">搜索</button>
+      </form>
       <span class="channel-sub">实时更新 · 为你精选</span>
     </div>
 
@@ -123,7 +146,11 @@ onMounted(async () => {
             <img v-if="item.coverUrl" :src="item.coverUrl" :alt="item.title" class="thumb" loading="lazy" />
           </RouterLink>
         </div>
-        <el-empty v-if="!loading && articles.length === 0" description="暂无文章" />
+        <p v-if="searched" class="search-result">
+          「{{ searched }}」的搜索结果：{{ articles.length }} 篇
+          <button type="button" class="search-clear" @click="clearSearch">清除搜索</button>
+        </p>
+        <el-empty v-if="!loading && articles.length === 0" :description="searched ? '没有找到匹配的文章' : '暂无文章'" />
       </el-card>
 
       <aside class="side-col">
@@ -232,6 +259,58 @@ onMounted(async () => {
   border-left: 1px solid #f0f1f3;
   color: var(--news-text-3);
   font-size: 12px;
+}
+.channel-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 240px;
+  min-width: 0;
+}
+.channel-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #f9fafb;
+  color: var(--news-text);
+  font-size: 13px;
+  outline: none;
+  transition: border-color .18s ease, background-color .18s ease;
+}
+.channel-search-input:focus {
+  border-color: var(--news-red);
+  background: #fff;
+}
+.channel-search-btn {
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--news-red);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter .18s ease;
+}
+.channel-search-btn:hover { filter: brightness(1.06); }
+.search-result {
+  margin: 0 0 12px;
+  color: var(--news-text-2);
+  font-size: 13px;
+}
+.search-clear {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--news-red);
+  font-size: 13px;
+  cursor: pointer;
 }
 
 /* 头条区：左侧大图导读，右侧编号要闻 */
@@ -695,6 +774,7 @@ onMounted(async () => {
   }
   .channel-today { padding-right: 10px; font-size: 14px; }
   .channel { padding: 4px 9px; font-size: 13px; }
+  .channel-search { flex: 1 1 auto; }
   .channel-sub { display: none; }
   .hero { border-radius: 12px; }
   .hero-main { min-height: 250px; }

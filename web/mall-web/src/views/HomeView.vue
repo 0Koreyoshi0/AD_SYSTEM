@@ -6,16 +6,35 @@ import { publicProducts, type ProductView } from '../api/mall'
 
 const rows = ref<ProductView[]>([])
 const loading = ref(false)
+const keyword = ref('')
+const searched = ref('')
 
-onMounted(async () => {
+async function load(q = ''): Promise<void> {
   loading.value = true
   try {
-    rows.value = (await publicProducts(1, 12)).records
+    const page = await publicProducts(1, 12, q)
+    rows.value = page.records
+    searched.value = q
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : '加载商品失败')
   } finally {
     loading.value = false
   }
+}
+
+function onSearch(): void {
+  void load(keyword.value.trim())
+}
+
+function clearSearch(): void {
+  keyword.value = ''
+  if (searched.value !== '') {
+    void load('')
+  }
+}
+
+onMounted(async () => {
+  await load()
 })
 </script>
 
@@ -36,8 +55,21 @@ onMounted(async () => {
       <section class="products">
         <div class="section-head">
           <h2><span class="bar"></span>全部商品</h2>
-          <span class="section-sub">精选上架好物</span>
+          <form class="search" @submit.prevent="onSearch">
+            <input
+              v-model="keyword"
+              type="search"
+              class="search-input"
+              placeholder="搜索商品名称或关键词"
+              aria-label="搜索商品"
+            />
+            <button type="submit" class="search-btn">搜索</button>
+          </form>
         </div>
+        <p v-if="searched" class="search-result">
+          「{{ searched }}」的搜索结果：{{ rows.length }} 件
+          <button type="button" class="search-clear" @click="clearSearch">清除搜索</button>
+        </p>
         <div v-if="rows.length" class="grid">
           <article v-for="item in rows" :key="item.id" class="card">
             <RouterLink :to="`/product/${item.id}`" class="cover-link">
@@ -50,7 +82,7 @@ onMounted(async () => {
             </div>
           </article>
         </div>
-        <el-empty v-if="!loading && rows.length === 0" description="暂无上架商品" />
+        <el-empty v-if="!loading && rows.length === 0" :description="searched ? '没有找到匹配的商品' : '暂无上架商品'" />
       </section>
     </div>
   </div>
@@ -134,7 +166,60 @@ onMounted(async () => {
   border-radius: 2px;
   background: linear-gradient(180deg, var(--mall-red), var(--mall-orange));
 }
-.section-sub { color: var(--mall-text-2); font-size: 13px; }
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 380px;
+  min-width: 0;
+}
+.search-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--mall-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--mall-text);
+  font-size: 13px;
+  outline: none;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.search-input:focus {
+  border-color: var(--mall-red);
+  box-shadow: 0 0 0 3px rgba(225, 37, 27, .12);
+}
+.search-btn {
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--mall-red), var(--mall-orange));
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter .18s ease;
+}
+.search-btn:hover { filter: brightness(1.06); }
+.search-result {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  color: var(--mall-text-2);
+  font-size: 13px;
+}
+.search-clear {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mall-red);
+  font-size: 13px;
+  cursor: pointer;
+}
 .grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(220px, 1fr));
@@ -218,6 +303,8 @@ onMounted(async () => {
   .hero { min-height: 160px; padding: 28px 22px; }
   .hero h1 { font-size: 24px; }
   .hero p { font-size: 13px; }
+  .section-head { flex-wrap: wrap; }
+  .search { flex: 1 1 100%; }
   .grid { grid-template-columns: 1fr; gap: 16px; }
 }
 </style>

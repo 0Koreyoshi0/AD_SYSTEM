@@ -1,4 +1,4 @@
-﻿# End-to-end acceptance (SC-01 .. SC-15) against the four running services.
+# End-to-end acceptance (SC-01 .. SC-15) against the four running services.
 # Prerequisite: scripts\init-db.cmd once, then scripts\start-all.cmd.
 # Usage: scripts\e2e.cmd
 $ErrorActionPreference = 'Stop'

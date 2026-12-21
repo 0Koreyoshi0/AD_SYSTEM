@@ -79,8 +79,8 @@ export function categories(): Promise<Category[]> {
   return request.get<Category[]>('/api/public/category')
 }
 
-export function publicProducts(page = 1, size = 12): Promise<PageView<ProductView>> {
-  return request.get<PageView<ProductView>>('/api/public/product', { page, size })
+export function publicProducts(page = 1, size = 12, q?: string): Promise<PageView<ProductView>> {
+  return request.get<PageView<ProductView>>('/api/public/product', { page, size, q })
 }
 
 export function publicProduct(id: number): Promise<ProductView> {

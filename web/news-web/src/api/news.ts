@@ -38,8 +38,8 @@ export function reportImpression(adId: number, requestId: string): Promise<unkno
   return request.post('/api/event/impression', { adId, requestId })
 }
 
-export function newsList(page = 1, size = 10): Promise<PageView<Article>> {
-  return request.get<PageView<Article>>('/api/news/list', { page, size })
+export function newsList(page = 1, size = 10, q?: string): Promise<PageView<Article>> {
+  return request.get<PageView<Article>>('/api/news/list', { page, size, q })
 }
 
 export function newsDetail(id: number): Promise<Article> {

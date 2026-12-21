@@ -1,20 +1,24 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
+const { mockNewsList } = vi.hoisted(() => ({
+  mockNewsList: vi.fn(async () => ({
+  records: [
+    { id: 1, title: '头条一', summary: '摘要一', category: '数码', publishedAt: '2026-12-15 10:00' },
+    { id: 2, title: '头条二', summary: '摘要二', category: '家居', publishedAt: '2026-12-15 09:00' }
+  ],
+  total: 2,
+  page: 1,
+  size: 10
+  }))
+}))
+
 vi.mock('../../composables/useAuth', () => ({
   useAuth: () => ({ uid: { value: 'U100001' } })
 }))
 
 vi.mock('../../api/news', () => ({
-  newsList: vi.fn(async () => ({
-    records: [
-      { id: 1, title: '头条一', summary: '摘要一', category: '数码', publishedAt: '2026-12-15 10:00' },
-      { id: 2, title: '头条二', summary: '摘要二', category: '家居', publishedAt: '2026-12-15 09:00' }
-    ],
-    total: 2,
-    page: 1,
-    size: 10
-  })),
+  newsList: (...args: unknown[]) => mockNewsList(...(args as [])),
   slotAds: vi.fn(async (slotCode: string) => {
     if (slotCode === 'news_sidebar') {
       return {
@@ -70,5 +74,26 @@ describe('HomeView（图文站）', () => {
     // 右栏不再展示「当前读者 / 全局 uid」这类后台信息
     expect(wrapper.text()).not.toContain('当前读者')
     expect(wrapper.text()).not.toContain('U100001')
+  })
+
+  it('频道条_只保留「推荐」一个频道', async () => {
+    const wrapper = mountHome()
+    await flushPromises()
+
+    expect(wrapper.findAll('.channels .channel')).toHaveLength(1)
+    expect(wrapper.find('.channels .channel').text()).toBe('推荐')
+  })
+
+  it('搜索_关键字按标题摘要查询_结果回填并显示关键词', async () => {
+    mockNewsList.mockClear()
+    const wrapper = mountHome()
+    await flushPromises()
+
+    await wrapper.find('.channel-search-input').setValue(' 手机 ')
+    await wrapper.find('.channel-search').trigger('submit')
+    await flushPromises()
+
+    expect(mockNewsList).toHaveBeenLastCalledWith(1, 10, '手机')
+    expect(wrapper.find('.search-result').text()).toContain('手机')
   })
 })

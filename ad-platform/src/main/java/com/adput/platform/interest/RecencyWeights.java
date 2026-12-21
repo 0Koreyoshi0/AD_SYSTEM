@@ -25,6 +25,21 @@ public final class RecencyWeights {
     /** 同一次上报的标签时间戳允差（秒）。 */
     private static final long SAME_BURST_TOLERANCE_SECONDS = 1L;
 
+    /**
+     * 「更早一次上报」标签的时间梯度衰减：越久以前的活跃，权重打得折越多，
+     * 让「最后浏览的」标签（峰值 100）能压过更早的高权重标签。
+     *
+     * <p>按距今小时数分档：3 小时内 ×0.85、12 小时内 ×0.7、48 小时内 ×0.55，
+     * 超过 48 小时 ×0.4。会话窗口内、同一次上报的标签不受影响（仍是峰值 100）。</p>
+     */
+    private static final double RECENCY_NEAR_FACTOR = 0.85d;
+    private static final double RECENCY_MID_FACTOR = 0.7d;
+    private static final double RECENCY_SOFT_FACTOR = 0.55d;
+    private static final double RECENCY_FAR_FACTOR = 0.4d;
+    private static final double RECENCY_NEAR_HOURS = 3d;
+    private static final double RECENCY_MID_HOURS = 12d;
+    private static final double RECENCY_SOFT_HOURS = 48d;
+
     private RecencyWeights() {
     }
 
@@ -38,9 +53,30 @@ public final class RecencyWeights {
     public static double amplify(double longTermWeight, LocalDateTime lastActiveAt, LocalDateTime latestActiveAt,
                                  LocalDateTime now, double windowMinutes) {
         if (!inBurst(lastActiveAt, latestActiveAt, now, windowMinutes)) {
-            return longTermWeight;
+            return longTermWeight * recencyFactor(lastActiveAt, now);
         }
         return Math.max(longTermWeight, PEAK);
+    }
+
+    /**
+     * 时间梯度因子：距现在越久，打折扣越多（{@link #RECENCY_FAR_FACTOR} ~ 1.0）。
+     * 时间缺失或时间在未来 → 1.0（不衰减）。
+     */
+    static double recencyFactor(LocalDateTime lastActiveAt, LocalDateTime now) {
+        if (lastActiveAt == null || now == null || !now.isAfter(lastActiveAt)) {
+            return 1.0d;
+        }
+        double hours = Duration.between(lastActiveAt, now).toMinutes() / 60.0d;
+        if (hours <= RECENCY_NEAR_HOURS) {
+            return RECENCY_NEAR_FACTOR;
+        }
+        if (hours <= RECENCY_MID_HOURS) {
+            return RECENCY_MID_FACTOR;
+        }
+        if (hours <= RECENCY_SOFT_HOURS) {
+            return RECENCY_SOFT_FACTOR;
+        }
+        return RECENCY_FAR_FACTOR;
     }
 
     /**

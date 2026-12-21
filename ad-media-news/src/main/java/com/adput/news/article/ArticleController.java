@@ -26,14 +26,26 @@ public class ArticleController {
 
     @GetMapping("/list")
     public ApiResult<PageView<Article>> list(@RequestParam(defaultValue = "1") int page,
-                                             @RequestParam(defaultValue = "10") int size) {
+                                             @RequestParam(defaultValue = "10") int size,
+                                             @RequestParam(required = false) String q) {
         int safePage = Math.max(page, 1);
         int safeSize = Math.min(Math.max(size, 1), 50);
-        QueryWrapper<Article> wrapper = new QueryWrapper<>();
+        String keyword = q == null ? "" : q.trim();
+        long total = articleMapper.selectCount(articleConditions(keyword));
+        QueryWrapper<Article> wrapper = articleConditions(keyword);
         wrapper.orderByDesc("published_at", "id")
                 .last("LIMIT " + safeSize + " OFFSET " + ((long) (safePage - 1) * safeSize));
         List<Article> records = articleMapper.selectList(wrapper);
-        return ApiResult.ok(new PageView<>(records, articleMapper.selectCount(null), safePage, safeSize));
+        return ApiResult.ok(new PageView<>(records, total, safePage, safeSize));
+    }
+
+    /** 列表过滤条件：可选关键字，按标题或摘要模糊匹配。 */
+    private static QueryWrapper<Article> articleConditions(String keyword) {
+        QueryWrapper<Article> wrapper = new QueryWrapper<>();
+        if (!keyword.isEmpty()) {
+            wrapper.and(w -> w.like("title", keyword).or().like("summary", keyword));
+        }
+        return wrapper;
     }
 
     @GetMapping("/{id}")

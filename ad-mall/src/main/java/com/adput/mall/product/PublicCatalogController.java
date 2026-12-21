@@ -47,8 +47,9 @@ public class PublicCatalogController {
 
     @GetMapping("/product")
     public ApiResult<PageView<ProductView>> products(@RequestParam(defaultValue = "1") int page,
-                                                     @RequestParam(defaultValue = "10") int size) {
-        return ApiResult.ok(productService.listPublic(page, size));
+                                                     @RequestParam(defaultValue = "10") int size,
+                                                     @RequestParam(required = false) String q) {
+        return ApiResult.ok(productService.listPublic(page, size, q));
     }
 
     @GetMapping("/product/{id}")

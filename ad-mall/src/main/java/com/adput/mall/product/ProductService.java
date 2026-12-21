@@ -63,14 +63,33 @@ public class ProductService {
     }
 
     public PageView<ProductView> listPublic(int page, int size) {
+        return listPublic(page, size, null);
+    }
+
+    /**
+     * 公开目录列表：可带关键字，按商品名或关键词模糊匹配（不区分大小写由 MySQL 排序规则决定）。
+     * 关键字为空白时等同不过滤；列表与 total 用同一条件，避免分页与总数不一致。
+     */
+    public PageView<ProductView> listPublic(int page, int size, String keyword) {
         int safePage = Math.max(page, 1);
         int safeSize = Math.min(Math.max(size, 1), 100);
-        QueryWrapper<Product> wrapper = new QueryWrapper<>();
-        wrapper.eq("status", 1).orderByAsc("id")
+        String q = keyword == null ? "" : keyword.trim();
+        long total = productMapper.selectCount(publicConditions(q));
+        QueryWrapper<Product> wrapper = publicConditions(q);
+        wrapper.orderByAsc("id")
                 .last("LIMIT " + safeSize + " OFFSET " + ((long) (safePage - 1) * safeSize));
         List<ProductView> views = productMapper.selectList(wrapper).stream().map(ProductService::toView).collect(Collectors.toList());
-        long total = productMapper.selectCount(new QueryWrapper<Product>().eq("status", 1));
         return new PageView<>(views, total, safePage, safeSize);
+    }
+
+    /** 公开列表的过滤条件：上架 + 可选关键字（name 或 keywords 模糊）。 */
+    private static QueryWrapper<Product> publicConditions(String keyword) {
+        QueryWrapper<Product> wrapper = new QueryWrapper<>();
+        wrapper.eq("status", 1);
+        if (!keyword.isEmpty()) {
+            wrapper.and(w -> w.like("name", keyword).or().like("keywords", keyword));
+        }
+        return wrapper;
     }
 
     public ProductView getPublic(long productId) {
