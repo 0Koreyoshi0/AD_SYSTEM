@@ -5,8 +5,14 @@ import { videoFeed, type FeedItem } from '../api/video'
 import { useAuth } from '../composables/useAuth'
 import { useAdSlot, type PrerollAd } from '../composables/useAdSlot'
 import { resolvePreroll } from '../composables/usePreroll'
+import { adClickHref } from '../composables/useAdClick'
 
-const { uid } = useAuth()
+const { uid, user } = useAuth()
+
+/** 已绑定电商账号直接跳落地页；未绑定先跳电商登录页完成绑定。 */
+function clickHref(landingUrl: string): string {
+  return adClickHref(landingUrl, user.value?.boundUid ?? '')
+}
 
 const items = ref<FeedItem[]>([])
 const loading = ref(false)
@@ -126,7 +132,7 @@ onUnmounted(() => {
           <p class="hint">{{ skipLeft > 0 ? `贴片播放中，${skipLeft} 秒后可跳过` : '现在可以跳过' }}</p>
           <div class="actions">
             <el-button class="skip-btn" size="small" :disabled="skipLeft > 0" @click="skip">跳过广告</el-button>
-            <a :href="activePreroll.clickUrl" class="click-through">了解详情</a>
+            <a :href="clickHref(activePreroll.clickUrl)" class="click-through">了解详情</a>
           </div>
         </div>
         <el-empty v-else :description="current ? current.caption : '点击右侧视频开始播放'" />
@@ -153,7 +159,7 @@ onUnmounted(() => {
             <div class="body">
               <p class="caption"><el-tag size="small" type="danger">广告</el-tag> {{ row.ad.title }}</p>
               <p class="meta">信息流推荐</p>
-              <a :href="row.ad.clickUrl" class="click-through">了解详情</a>
+              <a :href="clickHref(row.ad.clickUrl)" class="click-through">了解详情</a>
             </div>
           </el-card>
         </template>

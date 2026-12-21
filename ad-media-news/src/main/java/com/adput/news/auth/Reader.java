@@ -16,6 +16,8 @@ public class Reader {
     private String passwordHash;
     private String nickname;
     private String platformUid;
+    /** 绑定的电商全局 UID；NULL 表示未绑定，投放走自己注册时签发的 UID。 */
+    private String boundUid;
     private LocalDateTime createdAt;
 
     public Long getId() { return id; }
@@ -28,6 +30,8 @@ public class Reader {
     public void setNickname(String nickname) { this.nickname = nickname; }
     public String getPlatformUid() { return platformUid; }
     public void setPlatformUid(String platformUid) { this.platformUid = platformUid; }
+    public String getBoundUid() { return boundUid; }
+    public void setBoundUid(String boundUid) { this.boundUid = boundUid; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

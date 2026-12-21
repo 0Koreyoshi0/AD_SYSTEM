@@ -5,6 +5,8 @@ import { ElMessage } from 'element-plus'
 import { newsList, type Article } from '../api/news'
 import { useAdSlot } from '../composables/useAdSlot'
 import { showPlaceholder } from '../composables/usePlaceholder'
+import { useAuth } from '../composables/useAuth'
+import { adClickHref } from '../composables/useAdClick'
 
 const articles = ref<Article[]>([])
 const loading = ref(false)
@@ -13,6 +15,12 @@ const searched = ref('')
 const banner = useAdSlot('news_banner')
 /** 侧栏位：与头条同属图文站，互斥规则保证两条广告不同 */
 const sidebar = useAdSlot('news_sidebar')
+const { user } = useAuth()
+
+/** 已绑定电商账号直接跳落地页；未绑定先跳电商登录页完成绑定。 */
+function clickHref(landingUrl: string): string {
+  return adClickHref(landingUrl, user.value?.boundUid ?? '')
+}
 
 const observers: IntersectionObserver[] = []
 
@@ -120,7 +128,7 @@ onMounted(async () => {
       :ref="(el) => watchVisibility(el as Element | null, ad.adId, banner.onVisible)"
       class="banner"
     >
-      <a :href="ad.clickUrl"><img :src="ad.imgUrl" :alt="ad.title" /></a>
+      <a :href="clickHref(ad.clickUrl)"><img :src="ad.imgUrl" :alt="ad.title" /></a>
       <span class="ad-tag">广告</span>
     </div>
 
@@ -163,7 +171,7 @@ onMounted(async () => {
             :ref="(el) => watchVisibility(el as Element | null, ad.adId, sidebar.onVisible)"
             class="side-ad"
           >
-            <a :href="ad.clickUrl"><img :src="ad.imgUrl" :alt="ad.title" /></a>
+            <a :href="clickHref(ad.clickUrl)"><img :src="ad.imgUrl" :alt="ad.title" /></a>
             <span class="ad-tag side-tag">广告</span>
             <p class="cap">{{ ad.title }}</p>
           </div>

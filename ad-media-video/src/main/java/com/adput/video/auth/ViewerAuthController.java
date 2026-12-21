@@ -2,6 +2,7 @@ package com.adput.video.auth;
 
 import com.adput.common.api.ApiResult;
 import com.adput.common.api.ErrorCode;
+import com.adput.common.dto.IdentityIssueResponse;
 import com.adput.common.exception.BizException;
 import com.adput.common.jwt.JwtCodec;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
@@ -11,6 +12,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +24,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
@@ -37,14 +40,17 @@ public class ViewerAuthController {
 
     private final ViewerMapper viewerMapper;
     private final PasswordEncoder passwordEncoder;
+    private final VideoIdentityClient identityClient;
     private final String jwtSecret;
     private final long ttlMillis;
 
     public ViewerAuthController(ViewerMapper viewerMapper, PasswordEncoder passwordEncoder,
+                                VideoIdentityClient identityClient,
                                 @Value("${adput.video.jwt-secret}") String jwtSecret,
                                 @Value("${adput.video.jwt-ttl-millis:28800000}") long ttlMillis) {
         this.viewerMapper = viewerMapper;
         this.passwordEncoder = passwordEncoder;
+        this.identityClient = identityClient;
         this.jwtSecret = jwtSecret;
         this.ttlMillis = ttlMillis;
     }
@@ -60,9 +66,46 @@ public class ViewerAuthController {
             log.info("登录失败 site=video username={} reason=用户名或密码错误", name);
             throw new BizException(ErrorCode.SIGN_INVALID, "用户名或密码错误");
         }
+        ensureUid(viewer);
         LoginResult result = tokenOf(viewer);
         log.info("登录成功 site=video username={} uid={}", name, result.uid());
         return ApiResult.ok(result);
+    }
+
+    /**
+     * 绑定电商账号：把当前观众账号的推荐 UID 换成电商 UID，并合并观众原 UID 的兴趣。
+     */
+    @PostMapping("/bind")
+    public ApiResult<Void> bind(@RequestHeader(value = "Authorization", required = false) String authorization,
+                                @RequestBody BindRequest request) {
+        String prefix = "Bearer ";
+        if (authorization == null || !authorization.regionMatches(true, 0, prefix, 0, prefix.length())) {
+            throw new BizException(ErrorCode.SIGN_INVALID, "缺少 Authorization: Bearer token");
+        }
+        Map<String, Object> claims = JwtCodec.decode(authorization.substring(prefix.length()).trim(), jwtSecret);
+        long viewerId = JwtCodec.asLong(claims.get("sub"));
+        if (request == null || request.uid() == null || request.uid().isBlank()) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "uid 不能为空");
+        }
+        Viewer viewer = viewerMapper.selectById(viewerId);
+        if (viewer == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "观众不存在");
+        }
+        String newUid = request.uid().trim();
+        String oldUid = viewer.getPlatformUid();
+        viewerMapper.bindUid(viewerId, newUid);
+        if (oldUid != null && !oldUid.isBlank() && !oldUid.equals(newUid)) {
+            boolean merged = identityClient.merge(oldUid, newUid);
+            log.info("观众绑定电商账号 site=video viewerId={} oldUid={} newUid={} merged={}",
+                    viewerId, oldUid, newUid, merged);
+        } else {
+            log.info("观众绑定电商账号 site=video viewerId={} uid={}", viewerId, newUid);
+        }
+        return ApiResult.ok(null);
+    }
+
+    /** 绑定请求体：电商账号的全局 UID。 */
+    public record BindRequest(String uid) {
     }
 
     /**
@@ -92,9 +135,26 @@ public class ViewerAuthController {
                 ? name : request.nickname().trim());
         viewer.setPasswordHash(passwordEncoder.encode(request.password()));
         viewerMapper.insert(viewer);
+        ensureUid(viewer);
         LoginResult result = tokenOf(viewer);
         log.info("注册成功 site=video username={} uid={}", name, result.uid());
         return ApiResult.ok(result);
+    }
+
+    /** 没有 UID 时向平台签发，并把结果写回账号；平台不可达则降级（uid 为空）。 */
+    private void ensureUid(Viewer viewer) {
+        if (viewer.getPlatformUid() != null && !viewer.getPlatformUid().isBlank()) {
+            return;
+        }
+        try {
+            IdentityIssueResponse issued = identityClient.issue(String.valueOf(viewer.getId()), viewer.getNickname());
+            if (issued != null && issued.uid() != null && !issued.uid().isBlank()) {
+                viewer.setPlatformUid(issued.uid());
+                viewerMapper.updatePlatformUid(viewer.getId(), issued.uid());
+            }
+        } catch (RuntimeException e) {
+            log.warn("平台身份服务不可达，观众 {} 的 uid 降级为空：{}", viewer.getId(), e.toString());
+        }
     }
 
     private LoginResult tokenOf(Viewer viewer) {
@@ -105,7 +165,7 @@ public class ViewerAuthController {
         claims.put("uid", viewer.getPlatformUid());
         claims.put("iat", now);
         claims.put("exp", now + ttlMillis);
-        return new LoginResult(JwtCodec.encode(claims, jwtSecret), viewer.getPlatformUid());
+        return new LoginResult(JwtCodec.encode(claims, jwtSecret), viewer.getPlatformUid(), viewer.getBoundUid());
     }
 
     /** 登录请求。 */
@@ -117,7 +177,7 @@ public class ViewerAuthController {
     }
 
     /** 登录结果。 */
-    public record LoginResult(String token, String uid) {
+    public record LoginResult(String token, String uid, String boundUid) {
     }
 
     /** 观众账号（ad_video.reader）。 */
@@ -130,6 +190,8 @@ public class ViewerAuthController {
         private String passwordHash;
         private String nickname;
         private String platformUid;
+        /** 绑定的电商全局 UID；NULL 表示未绑定。 */
+        private String boundUid;
         private LocalDateTime createdAt;
 
         public Long getId() { return id; }
@@ -142,6 +204,8 @@ public class ViewerAuthController {
         public void setNickname(String nickname) { this.nickname = nickname; }
         public String getPlatformUid() { return platformUid; }
         public void setPlatformUid(String platformUid) { this.platformUid = platformUid; }
+        public String getBoundUid() { return boundUid; }
+        public void setBoundUid(String boundUid) { this.boundUid = boundUid; }
         public LocalDateTime getCreatedAt() { return createdAt; }
         public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     }
@@ -152,6 +216,12 @@ public class ViewerAuthController {
 
         @Select("SELECT * FROM reader WHERE username = #{username} LIMIT 1")
         Viewer selectByUsername(@Param("username") String username);
+
+        @Update("UPDATE reader SET platform_uid = #{uid} WHERE id = #{id}")
+        int updatePlatformUid(@Param("id") Long id, @Param("uid") String uid);
+
+        @Update("UPDATE reader SET platform_uid = #{uid}, bound_uid = #{uid} WHERE id = #{id}")
+        int bindUid(@Param("id") Long id, @Param("uid") String uid);
     }
 
     /** 密码编码器。 */

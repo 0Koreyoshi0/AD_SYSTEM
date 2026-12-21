@@ -14,7 +14,7 @@ const { mockNewsList } = vi.hoisted(() => ({
 }))
 
 vi.mock('../../composables/useAuth', () => ({
-  useAuth: () => ({ uid: { value: 'U100001' } })
+  useAuth: () => ({ uid: { value: 'U100001' }, user: { value: { boundUid: '' } } })
 }))
 
 vi.mock('../../api/news', () => ({

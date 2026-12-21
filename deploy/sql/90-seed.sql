@@ -30,74 +30,55 @@ INSERT IGNORE INTO ad_slot (id, media_site_id, slot_code, slot_name, page_type, 
 -- v1.1：广告位容量/开关（老库只补默认值，不覆盖媒体自己改过的状态）
 UPDATE ad_slot SET capacity = 1 WHERE capacity IS NULL OR capacity <= 0;
 
-INSERT IGNORE INTO user_profile (id, uid, nickname, source_site) VALUES
-(1, 'U100001', '数码控小林', 'mall');
+-- 基线不含任何终端用户账号（消费者 / 读者 / 观众）与画像：
+-- 演示时自己注册，才能验证「注册 → 点广告 → 绑定 → 个性化」整条链路。
+-- 恢复基线用 scripts\reset-baseline.cmd。
 
-INSERT IGNORE INTO user_interest (id, uid, tag_type, tag_value, weight, last_active_at) VALUES
-(1, 'U100001', 'CATEGORY', '数码',   45.0000, NOW()),
-(2, 'U100001', 'CATEGORY', '手机',   40.0000, NOW()),
-(3, 'U100001', 'KEYWORD',  '旗舰机', 40.0000, NOW());
-
+-- 每个商品配一条广告：商品 N ↔ 广告 N（落地页 /product/N），全部 ONLINE、可投任意广告位。
 INSERT IGNORE INTO advertiser_ad
 (id, member_id, advertiser_id, title, description, creative_type, creative_url, landing_url,
  billing_type, bid_price, budget_total, budget_remaining, schedule_start, schedule_end,
  target_json, slot_codes, status, impressions, clicks) VALUES
-(1, 2, 2, '旗舰手机限时直降 800', '数码专场，旗舰机型现货', 'IMAGE',
+(1, 2, 2, '旗舰手机 Pro 限时直降 800', '数码专场，旗舰机型现货', 'IMAGE',
  'https://picsum.photos/seed/ad1/728/90', 'http://127.0.0.1:5173/product/1',
- 'CPM', 12.5000, 1000.0000, 1000.0000, '2026-01-01 00:00:00', '2026-12-31 23:59:59',
- '{"categoryIds":[1,4,5],"keywords":["手机","旗舰机","笔记本"]}', '["news_banner","video_feed"]', 'ONLINE', 0, 0),
-(2, 2, 2, '夏季连衣裙 5 折', '当季新品，满 299 减 50', 'IMAGE',
- 'https://picsum.photos/seed/ad2/300/250', 'http://127.0.0.1:5173/product/4',
- 'CPC', 1.2000, 500.0000, 500.0000, '2026-01-01 00:00:00', '2026-12-31 23:59:59',
- '{"categoryIds":[2,7],"keywords":["连衣裙","女装"]}', '["news_sidebar"]', 'ONLINE', 0, 0),
-(3, 2, 2, '秋季新品预告（待审核）', '预热广告位，走完整审核流程演示', 'IMAGE',
- 'https://picsum.photos/seed/ad3/640/360', 'http://127.0.0.1:5173/product/2',
- 'CPM', 6.0000, 300.0000, 300.0000, '2026-01-01 00:00:00', '2026-12-31 23:59:59',
- '{"categoryIds":[1,5],"keywords":["笔记本"]}', NULL, 'DRAFT', 0, 0),
-(9, 2, 2, '轻薄本换新季 立省 600', '11 代轻薄本，学生办公两相宜', 'IMAGE',
- 'https://picsum.photos/seed/demo1/728/90', 'http://127.0.0.1:5173/product/2',
- 'CPC', 1.5000, 800.0000, 800.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
- '{"categoryIds":[1,5],"keywords":["笔记本","轻薄本"]}', '["video_feed"]', 'ONLINE', 0, 0),
-(10, 2, 2, '厨房好物节 不粘锅专场', '少油易清洗，进店领券', 'IMAGE',
- 'https://picsum.photos/seed/demo4/640/360', 'http://127.0.0.1:5173/product/5',
- 'CPC', 0.9000, 400.0000, 400.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
- '{"categoryIds":[3,8],"keywords":["炒锅","厨房"]}', '["video_feed"]', 'AUDITING', 0, 0),
-(11, 2, 2, '旗舰平板 首发预约', '11 英寸 2K 屏，追剧办公两相宜', 'IMAGE',
- 'https://picsum.photos/seed/ad3/640/360', 'http://127.0.0.1:5173/product/7',
- 'CPM', 8.0000, 600.0000, 600.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
- '{"categoryIds":[1,4],"keywords":["平板","数码"]}', '["news_banner"]', 'ONLINE', 0, 0);
-
--- 演示用已过期素材：电商站广告列表里用于「已下线/可重投」的展示样例
-INSERT IGNORE INTO advertiser_ad
-(id, member_id, advertiser_id, title, description, creative_type, creative_url, landing_url,
- billing_type, bid_price, budget_total, budget_remaining, schedule_start, schedule_end,
- target_json, slot_codes, status, impressions, clicks) VALUES
-(4, 2, 2, '演示-轻薄笔记本', '商品素材演示：轻薄本', 'IMAGE',
- 'https://picsum.photos/seed/ad1/728/90', 'http://127.0.0.1:5173/product/2',
- 'CPM', 11.0000, 300.0000, 300.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
- '{"categoryIds":[5],"keywords":["笔记本","办公"]}', NULL, 'EXPIRED', 16, 0),
-(5, 2, 2, '演示-女装连衣裙', '商品素材演示：女装', 'IMAGE',
- 'https://picsum.photos/seed/ad2/300/250', 'http://127.0.0.1:5173/product/4',
- 'CPM', 9.5000, 300.0000, 300.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
- '{"categoryIds":[7],"keywords":["女装","连衣裙"]}', NULL, 'EXPIRED', 0, 0),
-(6, 2, 2, '演示-男装短袖', '商品素材演示：男装', 'IMAGE',
- 'https://picsum.photos/seed/ad3/640/360', 'http://127.0.0.1:5173/product/3',
- 'CPM', 7.5000, 300.0000, 300.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
- '{"categoryIds":[6],"keywords":["男装","短袖"]}', NULL, 'EXPIRED', 0, 0),
-(7, 2, 2, '演示-厨房炒锅', '商品素材演示：厨房', 'IMAGE',
- 'https://picsum.photos/seed/ad4/640/360', 'http://127.0.0.1:5173/product/5',
- 'CPM', 8.0000, 300.0000, 300.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
- '{"categoryIds":[8],"keywords":["炒锅","厨房"]}', NULL, 'EXPIRED', 0, 0),
-(8, 2, 2, '演示-家纺四件套', '商品素材演示：家纺', 'IMAGE',
- 'https://picsum.photos/seed/ad1/728/90', 'http://127.0.0.1:5173/product/6',
- 'CPM', 9.0000, 300.0000, 300.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
- '{"categoryIds":[9],"keywords":["四件套","家纺"]}', NULL, 'EXPIRED', 20, 0);
-
--- v1.1：老库回填投放位置（只补空值，不覆盖广告主自己配过的规则）
-UPDATE advertiser_ad SET slot_codes = '["news_banner","video_feed"]'
- WHERE slot_codes IS NULL AND title = '旗舰手机限时直降 800';
-UPDATE advertiser_ad SET slot_codes = '["news_sidebar"]'
- WHERE slot_codes IS NULL AND title = '夏季连衣裙 5 折';
+ 'CPM', 12.5000, 1000.0000, 1000.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
+ '{"categoryIds":[],"keywords":["手机","旗舰机"]}', NULL, 'ONLINE', 108, 19),
+(2, 2, 2, '轻薄本换新季 立省 600', '14 英寸轻薄本，学生办公两相宜', 'IMAGE',
+ 'https://picsum.photos/seed/ad2/728/90', 'http://127.0.0.1:5173/product/2',
+ 'CPC', 11.0000, 1000.0000, 1000.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
+ '{"categoryIds":[],"keywords":["笔记本","轻薄本"]}', NULL, 'ONLINE', 16, 3),
+(3, 2, 2, '纯棉 T 恤 第二件半价', '100% 纯棉，透气不闷汗', 'IMAGE',
+ 'https://picsum.photos/seed/ad3/728/90', 'http://127.0.0.1:5173/product/3',
+ 'CPC', 7.5000, 1000.0000, 1000.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
+ '{"categoryIds":[],"keywords":["T恤","纯棉"]}', NULL, 'ONLINE', 24, 4),
+(4, 2, 2, '夏季连衣裙 5 折', '当季新品，满 299 减 50', 'IMAGE',
+ 'https://picsum.photos/seed/ad4/728/90', 'http://127.0.0.1:5173/product/4',
+ 'CPC', 9.5000, 1000.0000, 1000.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
+ '{"categoryIds":[],"keywords":["连衣裙","女装"]}', NULL, 'ONLINE', 42, 8),
+(5, 2, 2, '厨房好物节 不粘锅专场', '少油易清洗，进店领券', 'IMAGE',
+ 'https://picsum.photos/seed/ad5/728/90', 'http://127.0.0.1:5173/product/5',
+ 'CPC', 8.0000, 1000.0000, 1000.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
+ '{"categoryIds":[],"keywords":["炒锅","锅具"]}', NULL, 'ONLINE', 30, 5),
+(6, 2, 2, '全棉四件套 换季直降 100', '亲肤面料，四季可用', 'IMAGE',
+ 'https://picsum.photos/seed/ad6/728/90', 'http://127.0.0.1:5173/product/6',
+ 'CPM', 9.0000, 1000.0000, 1000.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
+ '{"categoryIds":[],"keywords":["四件套","家纺"]}', NULL, 'ONLINE', 20, 2),
+(7, 2, 2, '旗舰平板 首发预约', '11 英寸 2K 屏，追剧办公两相宜', 'IMAGE',
+ 'https://picsum.photos/seed/ad7/728/90', 'http://127.0.0.1:5173/product/7',
+ 'CPM', 8.0000, 1000.0000, 1000.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
+ '{"categoryIds":[],"keywords":["平板","2K屏"]}', NULL, 'ONLINE', 6, 0),
+(8, 2, 2, '主动降噪耳机 新品上市', '长续航低延迟，通勤首选', 'IMAGE',
+ 'https://picsum.photos/seed/ad8/728/90', 'http://127.0.0.1:5173/product/8',
+ 'CPC', 6.5000, 1000.0000, 1000.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
+ '{"categoryIds":[],"keywords":["耳机","降噪"]}', NULL, 'ONLINE', 12, 2),
+(9, 2, 2, '轻便运动鞋 满 300 减 60', '缓震回弹，日常通勤可穿', 'IMAGE',
+ 'https://picsum.photos/seed/ad9/728/90', 'http://127.0.0.1:5173/product/9',
+ 'CPC', 5.5000, 1000.0000, 1000.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
+ '{"categoryIds":[],"keywords":["运动鞋","休闲"]}', NULL, 'ONLINE', 18, 3),
+(10, 2, 2, '全自动咖啡机 家庭首选', '一键现磨，清晨不排队', 'IMAGE',
+ 'https://picsum.photos/seed/ad10/728/90', 'http://127.0.0.1:5173/product/10',
+ 'CPM', 10.0000, 1000.0000, 1000.0000, '2026-01-01 00:00:00', '2027-12-31 23:59:59',
+ '{"categoryIds":[],"keywords":["咖啡机","咖啡"]}', NULL, 'ONLINE', 14, 2);
 
 USE ad_mall;
 
@@ -122,17 +103,7 @@ INSERT IGNORE INTO product (id, merchant_id, name, category_id, keywords, price,
 (9, 1, '轻便运动鞋',            6, '运动鞋,男装,休闲',  399.00,   'https://picsum.photos/seed/p9/400/400', 1),
 (10, 1, '全自动咖啡机',         8, '咖啡机,厨房,咖啡',  1299.00,  'https://picsum.photos/seed/p10/400/400', 1);
 
-INSERT IGNORE INTO consumer (id, username, password_hash, nickname, platform_uid) VALUES
-(1, 'consumer1', '$2a$10$ppHBk1Dr6Qg3o0hZKEzpx.9bYlTONFOYyUG1l/R4ZauAuLnnTcemG', '数码控小林', 'U100001');
-
-INSERT IGNORE INTO browse_log (id, consumer_id, platform_uid, product_id, category_id, keywords, stay_seconds) VALUES
-(1, 1, 'U100001', 1, 4, '手机,旗舰机', 42),
-(2, 1, 'U100001', 2, 5, '笔记本,办公', 31);
-
 USE ad_news;
-
-INSERT IGNORE INTO reader (id, username, password_hash, nickname, platform_uid) VALUES
-(1, 'reader1', '$2a$10$ppHBk1Dr6Qg3o0hZKEzpx.9bYlTONFOYyUG1l/R4ZauAuLnnTcemG', '数码控小林', 'U100001');
 
 INSERT IGNORE INTO slot_page (id, page_type, slot_code, enabled) VALUES
 (1, 'home', 'news_banner', 1),
@@ -153,9 +124,6 @@ INSERT IGNORE INTO news_article (id, category, title, summary, content, cover_ur
 (12, '生活', '纯棉 T 恤选购避坑', '克重与工艺', '正文内容占位。', 'https://picsum.photos/seed/n12/800/400', NOW());
 
 USE ad_video;
-
-INSERT IGNORE INTO reader (id, username, password_hash, nickname, platform_uid) VALUES
-(1, 'viewer1', '$2a$10$ppHBk1Dr6Qg3o0hZKEzpx.9bYlTONFOYyUG1l/R4ZauAuLnnTcemG', '数码控小林', 'U100001');
 
 INSERT IGNORE INTO slot_page (id, page_type, slot_code, enabled) VALUES
 (1, 'feed', 'video_preroll', 1),

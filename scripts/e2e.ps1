@@ -1,4 +1,4 @@
-# End-to-end acceptance (SC-01 .. SC-15) against the four running services.
+﻿# End-to-end acceptance (SC-01 .. SC-15) against the four running services.
 # Prerequisite: scripts\init-db.cmd once, then scripts\start-all.cmd.
 # Usage: scripts\e2e.cmd
 $ErrorActionPreference = 'Stop'
@@ -60,6 +60,22 @@ function Login([string]$url, $body) {
     $r = Invoke-Json -Method 'POST' -Url $url -Body $body
     if ($r.json.code -ne 0) { throw ("login failed: {0} {1}" -f $url, $r.json.msg) }
     return $r.json.data
+}
+
+<#
+    基线库不含任何终端用户账号（演示时由人自己注册），所以验收脚本要自己准备账号：
+    先登录，登录不上就注册，再登录。注册冲突（账号已被占用）视为正常。
+#>
+function EnsureLogin([string]$registerUrl, $registerBody, [string]$loginUrl, $loginBody) {
+    $first = Invoke-Json -Method 'POST' -Url $loginUrl -Body $loginBody
+    if ($first.json.code -eq 0) { return $first.json.data }
+    $reg = Invoke-Json -Method 'POST' -Url $registerUrl -Body $registerBody
+    if ($reg.json.code -eq 0) { return $reg.json.data }
+    $second = Invoke-Json -Method 'POST' -Url $loginUrl -Body $loginBody
+    if ($second.json.code -ne 0) {
+        throw ("ensure account failed: register={0} {1}; login={2} {3}" -f $reg.json.code, $reg.json.msg, $second.json.code, $second.json.msg)
+    }
+    return $second.json.data
 }
 
 function New-Sign([string]$secret, [string]$site, [string]$uid, [long]$ts, [string]$nonce) {
@@ -132,7 +148,9 @@ Check 'ad.audit' ($audit.json.code -eq 0) ("code=$($audit.json.code) status=$($a
 
 # ---------- SC-05 消费者浏览商品（行为上报） ----------
 Step 'SC-05' '消费者浏览手机商品，行为上报平台'
-$consumer = Login "$mall/api/mall/login" @{ username = 'consumer1'; password = 'Admin@123'; userType = 'CONSUMER' }
+$consumer = EnsureLogin "$mall/api/mall/register" `
+    @{ username = 'consumer1'; password = 'Admin@123'; userType = 'CONSUMER'; nickname = 'E2E消费者' } `
+    "$mall/api/mall/login" @{ username = 'consumer1'; password = 'Admin@123'; userType = 'CONSUMER' }
 $consumerHeaders = @{ Authorization = "Bearer $($consumer.token)" }
 $browseOk = $true
 for ($i = 0; $i -lt 3; $i++) {
@@ -147,7 +165,9 @@ Start-Sleep -Seconds 3
 
 # ---------- SC-06 新闻站按兴趣命中广告 ----------
 Step 'SC-06' '新闻站按消费者兴趣（手机）命中广告'
-$reader = Login "$news/api/reader/login" @{ username = 'reader1'; password = 'Admin@123' }
+$reader = EnsureLogin "$news/api/reader/register" `
+    @{ username = 'reader1'; password = 'Admin@123'; nickname = 'E2E读者' } `
+    "$news/api/reader/login" @{ username = 'reader1'; password = 'Admin@123' }
 $readerHeaders = @{ Authorization = "Bearer $($reader.token)" }
 $slot = Invoke-Json -Method 'GET' -Url "$news/api/slot/news_banner/ads?uid=$($reader.uid)" -Headers $readerHeaders
 $ads = @()
@@ -203,7 +223,9 @@ Check 'stat.values' ($impressions -ge 1 -and $clicks -ge 1) ("impressions=$impre
 
 # ---------- SC-09 短视频站贴片 ----------
 Step 'SC-09' '短视频站贴片广告位可用'
-$viewer = Login "$video/api/viewer/login" @{ username = 'viewer1'; password = 'Admin@123' }
+$viewer = EnsureLogin "$video/api/viewer/register" `
+    @{ username = 'viewer1'; password = 'Admin@123'; nickname = 'E2E观众' } `
+    "$video/api/viewer/login" @{ username = 'viewer1'; password = 'Admin@123' }
 $viewerHeaders = @{ Authorization = "Bearer $($viewer.token)" }
 $preroll = Invoke-Json -Method 'GET' -Url "$video/api/slot/video_preroll/ads?uid=$($viewer.uid)" -Headers $viewerHeaders
 Check 'video.preroll' ($preroll.json.code -eq 0) ("code=$($preroll.json.code) ads=$(@($preroll.json.data.ads).Count) fallback=$($preroll.json.data.fallback)")
@@ -212,10 +234,10 @@ Check 'video.preroll' ($preroll.json.code -eq 0) ("code=$($preroll.json.code) ad
 Step 'SC-10' '伪造跨站签名访问平台被拒（40103）'
 $ts = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
 $forged = Invoke-Json -Method 'GET' `
-    -Url "$platform/openapi/ad/serve?slotCode=news_banner&siteCode=news&uid=U100001" `
+    -Url "$platform/openapi/ad/serve?slotCode=news_banner&siteCode=news&uid=$($reader.uid)" `
     -Headers @{
     'X-Site-Code' = 'news'
-    'X-Uid'       = 'U100001'
+    'X-Uid'       = $reader.uid
     'X-Ts'        = "$ts"
     'X-Nonce'     = [guid]::NewGuid().ToString()
     'X-Sign'      = 'deadbeefdeadbeefdeadbeefdeadbeef'
@@ -245,7 +267,7 @@ function Get-ServeIds([string]$slotCode) {
     $nonce = [guid]::NewGuid().ToString()
     $sign = New-Sign 'news_secret_dev_change_me' 'news' '' $ts $nonce
     $r = Invoke-Json -Method 'GET' `
-        -Url "$platform/openapi/ad/serve?slotCode=$slotCode&siteCode=news&uid=U100001" `
+        -Url "$platform/openapi/ad/serve?slotCode=$slotCode&siteCode=news&uid=$($reader.uid)" `
         -Headers @{
         'X-Site-Code' = 'news'; 'X-Uid' = ''; 'X-Ts' = "$ts"; 'X-Nonce' = $nonce; 'X-Sign' = $sign
     }

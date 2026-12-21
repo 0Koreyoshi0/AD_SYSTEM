@@ -32,6 +32,14 @@ async function submit(): Promise<void> {
     })
     save(data.token, { mid: 0, role: data.userType, name: form.username, uid: data.uid })
     ElMessage.success(data.degraded ? '登录成功（平台暂不可达，未绑定全局身份）' : '登录成功')
+    const bindBack = typeof route.query.bindBack === 'string' ? route.query.bindBack : ''
+    if (bindBack) {
+      // 从媒体站广告点进来：登录成功后先去媒体站完成「绑定」，再由它跳到广告商品页
+      const target = new URL(bindBack)
+      target.searchParams.set('uid', data.uid)
+      window.location.href = target.toString()
+      return
+    }
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     void router.push(redirect)
   } catch (e) {
@@ -296,4 +304,3 @@ async function submit(): Promise<void> {
   .submit-btn.el-button { transition: none; }
 }
 </style>
-

@@ -14,4 +14,7 @@ public interface ReaderMapper extends BaseMapper<Reader> {
 
     @Update("UPDATE reader SET platform_uid = #{uid} WHERE id = #{id}")
     int updatePlatformUid(@Param("id") Long id, @Param("uid") String uid);
+
+    @Update("UPDATE reader SET platform_uid = #{uid}, bound_uid = #{uid} WHERE id = #{id}")
+    int bindUid(@Param("id") Long id, @Param("uid") String uid);
 }

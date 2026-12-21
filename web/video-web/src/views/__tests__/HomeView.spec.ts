@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../composables/useAuth', () => ({
-  useAuth: () => ({ uid: { value: 'U100001' } })
+  useAuth: () => ({ uid: { value: 'U100001' }, user: { value: { boundUid: '' } } })
 }))
 
 vi.mock('../../api/video', () => ({

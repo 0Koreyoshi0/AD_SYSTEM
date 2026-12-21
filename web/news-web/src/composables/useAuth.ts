@@ -7,6 +7,8 @@ export interface AuthUser {
   role: string
   name: string
   uid: string
+  /** 绑定的电商全局 UID；空串表示未绑定（点广告要去电商站登录完成绑定）。 */
+  boundUid?: string
 }
 
 const USER_KEY = 'adput.user'

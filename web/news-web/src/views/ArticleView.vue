@@ -5,11 +5,19 @@ import { ElMessage } from 'element-plus'
 import { newsDetail, type Article } from '../api/news'
 import { useAdSlot } from '../composables/useAdSlot'
 import { showPlaceholder } from '../composables/usePlaceholder'
+import { useAuth } from '../composables/useAuth'
+import { adClickHref } from '../composables/useAdClick'
 
 const route = useRoute()
 const article = ref<Article | null>(null)
 const loading = ref(false)
 const sidebar = useAdSlot('news_sidebar')
+const { user } = useAuth()
+
+/** 已绑定电商账号直接跳落地页；未绑定先跳电商登录页完成绑定。 */
+function clickHref(landingUrl: string): string {
+  return adClickHref(landingUrl, user.value?.boundUid ?? '')
+}
 
 function watchVisibility(el: Element | null, adId: number): void {
   if (!el || typeof IntersectionObserver === 'undefined') {
@@ -62,7 +70,7 @@ onMounted(async () => {
             :ref="(el) => watchVisibility(el as Element | null, ad.adId)"
             class="side-ad"
           >
-            <a :href="ad.clickUrl"><img :src="ad.imgUrl" :alt="ad.title" /></a>
+            <a :href="clickHref(ad.clickUrl)"><img :src="ad.imgUrl" :alt="ad.title" /></a>
             <span class="ad-tag">广告</span>
             <p class="cap">{{ ad.title }}</p>
           </div>

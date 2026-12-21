@@ -55,6 +55,8 @@ $files = @(
       '06-ad-ref-audit.sql',
       '07-ad-slot-assignment.sql',
   '08-ad-slot-assignment-uid.sql',
+    '09-bind.sql',
+    '10-ad-per-product.sql',
     '90-seed.sql'
 )
 

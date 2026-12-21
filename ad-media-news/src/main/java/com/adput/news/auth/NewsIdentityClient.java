@@ -52,4 +52,26 @@ public class NewsIdentityClient {
                 });
         return response == null ? null : response.data();
     }
+
+    /** 跨站账号绑定：把读者自己的 UID 兴趣合并进电商 UID。失败返回 false，不阻断绑定。 */
+    public boolean merge(String fromUid, String toUid) {
+        try {
+            long ts = System.currentTimeMillis();
+            String nonce = UUID.randomUUID().toString();
+            ApiResult<Void> response = restClient.post()
+                    .uri("/openapi/identity/merge")
+                    .header("X-Site-Code", SiteCode.NEWS)
+                    .header("X-Ts", String.valueOf(ts))
+                    .header("X-Nonce", nonce)
+                    .header("X-Sign", SignUtil.sign(secret, SiteCode.NEWS, "", ts, nonce))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(new com.adput.common.dto.IdentityMergeRequest(fromUid, toUid))
+                    .retrieve()
+                    .body(new ParameterizedTypeReference<ApiResult<Void>>() {
+                    });
+            return response != null && response.code() == 0;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
 }

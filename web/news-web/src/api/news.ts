@@ -45,3 +45,8 @@ export function newsList(page = 1, size = 10, q?: string): Promise<PageView<Arti
 export function newsDetail(id: number): Promise<Article> {
   return request.get<Article>(`/api/news/${id}`)
 }
+
+/** 绑定电商账号：把当前读者账号的推荐 UID 换成电商 UID（同时合并旧 UID 的兴趣）。 */
+export function bindReader(uid: string): Promise<void> {
+  return request.post<void>('/api/reader/bind', { uid })
+}

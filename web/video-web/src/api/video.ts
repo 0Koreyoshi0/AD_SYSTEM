@@ -48,3 +48,8 @@ export function videoFeed(page = 1, size = 6, uid?: string | null): Promise<Page
   }
   return request.get<PageView<FeedItem>>('/api/video/feed', params)
 }
+
+/** 绑定电商账号：把当前观众账号的推荐 UID 换成电商 UID（同时合并旧 UID 的兴趣）。 */
+export function bindViewer(uid: string): Promise<void> {
+  return request.post<void>('/api/viewer/bind', { uid })
+}

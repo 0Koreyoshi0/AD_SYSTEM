@@ -69,7 +69,31 @@ public class ReaderAuthService {
         claims.put("iat", now);
         claims.put("exp", now + ttlMillis);
         log.info("登录成功 site=news username={} uid={} degraded={}", name, uid, degraded);
-        return new LoginResult(JwtCodec.encode(claims, jwtSecret), uid, degraded);
+        return new LoginResult(JwtCodec.encode(claims, jwtSecret), uid, degraded, reader.getBoundUid());
+    }
+
+    /**
+     * 绑定电商账号：把该读者的推荐 UID 换成电商 UID，并把读者自己 UID 的兴趣合并过去。
+     * 绑定后投放用电商 UID；再次绑定（已绑定的再点广告不会走到这）直接覆盖。
+     */
+    public void bind(long readerId, String mallUid) {
+        if (mallUid == null || mallUid.isBlank()) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "uid 不能为空");
+        }
+        Reader reader = readerMapper.selectById(readerId);
+        if (reader == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "读者不存在");
+        }
+        String newUid = mallUid.trim();
+        String oldUid = reader.getPlatformUid();
+        readerMapper.bindUid(readerId, newUid);
+        if (oldUid != null && !oldUid.isBlank() && !oldUid.equals(newUid)) {
+            boolean merged = identityClient.merge(oldUid, newUid);
+            log.info("读者绑定电商账号 site=news readerId={} oldUid={} newUid={} merged={}",
+                    readerId, oldUid, newUid, merged);
+        } else {
+            log.info("读者绑定电商账号 site=news readerId={} uid={}", readerId, newUid);
+        }
     }
 
     /**
@@ -102,6 +126,6 @@ public class ReaderAuthService {
     }
 
     /** 登录结果。 */
-    public record LoginResult(String token, String uid, boolean degraded) {
+    public record LoginResult(String token, String uid, boolean degraded, String boundUid) {
     }
 }

@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -9,6 +9,7 @@ interface LoginResponse {
   token: string
   uid: string
   degraded: boolean
+  boundUid?: string
 }
 
 const route = useRoute()
@@ -25,7 +26,7 @@ async function submit(): Promise<void> {
   loading.value = true
   try {
     const data = await request.post<LoginResponse>('/api/reader/login', { ...form })
-    save(data.token, { mid: 0, role: 'READER', name: form.username, uid: data.uid })
+    save(data.token, { mid: 0, role: 'READER', name: form.username, uid: data.uid, boundUid: data.boundUid ?? '' })
     ElMessage.success(data.degraded ? '登录成功（平台暂不可达，未绑定全局身份）' : '登录成功')
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     void router.push(redirect)
