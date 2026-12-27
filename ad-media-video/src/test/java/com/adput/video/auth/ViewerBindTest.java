@@ -1,6 +1,8 @@
 package com.adput.video.auth;
 
 import com.jayway.jsonpath.JsonPath;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,7 +10,13 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -24,11 +32,51 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class ViewerBindTest {
 
+    private static final String STUB_UID = "U900902";
+
+    private static HttpServer stub;
+    private static int stubPort;
+
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    /** 平台 API-01 打桩：注册观众时签发观众自己的 UID，不依赖 8081 真实平台。 */
+    @DynamicPropertySource
+    static void platformBaseUrl(DynamicPropertyRegistry registry) throws IOException {
+        if (stub == null) {
+            stub = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            stubPort = stub.getAddress().getPort();
+            stub.createContext("/openapi/identity/issue", exchange -> {
+                String body = "{\"code\":0,\"msg\":\"ok\",\"data\":{\"uid\":\"" + STUB_UID
+                        + "\",\"ticket\":\"stub-ticket\",\"expireAt\":4102416000000}}";
+                byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().add("Content-Type", "application/json;charset=UTF-8");
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+                exchange.close();
+            });
+            stub.createContext("/openapi/identity/merge", exchange -> {
+                String body = "{\"code\":0,\"msg\":\"ok\",\"data\":null}";
+                byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().add("Content-Type", "application/json;charset=UTF-8");
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+                exchange.close();
+            });
+            stub.start();
+        }
+        registry.add("adput.video.platform-base-url", () -> "http://127.0.0.1:" + stubPort);
+    }
+
+    @AfterAll
+    static void stopStub() {
+        if (stub != null) {
+            stub.stop(0);
+        }
+    }
 
     @Test
     void register_签发自己的uid_与登录返回一致() throws Exception {

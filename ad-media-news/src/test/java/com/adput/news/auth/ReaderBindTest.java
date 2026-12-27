@@ -1,13 +1,21 @@
 package com.adput.news.auth;
 
 import com.jayway.jsonpath.JsonPath;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -24,11 +32,51 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class ReaderBindTest {
 
+    private static final String STUB_UID = "U900901";
+
+    private static HttpServer stub;
+    private static int stubPort;
+
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
     private ReaderMapper readerMapper;
+
+    /** 平台 API-01 打桩：注册/登录时签发读者自己的 UID，不依赖真实平台是否启动。 */
+    @DynamicPropertySource
+    static void platformBaseUrl(DynamicPropertyRegistry registry) throws IOException {
+        if (stub == null) {
+            stub = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            stubPort = stub.getAddress().getPort();
+            stub.createContext("/openapi/identity/issue", exchange -> {
+                String body = "{\"code\":0,\"msg\":\"ok\",\"data\":{\"uid\":\"" + STUB_UID
+                        + "\",\"ticket\":\"stub-ticket\",\"expireAt\":4102416000000}}";
+                byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().add("Content-Type", "application/json;charset=UTF-8");
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+                exchange.close();
+            });
+            stub.createContext("/openapi/identity/merge", exchange -> {
+                String body = "{\"code\":0,\"msg\":\"ok\",\"data\":null}";
+                byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().add("Content-Type", "application/json;charset=UTF-8");
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+                exchange.close();
+            });
+            stub.start();
+        }
+        registry.add("adput.news.platform-base-url", () -> "http://127.0.0.1:" + stubPort);
+    }
+
+    @AfterAll
+    static void stopStub() {
+        if (stub != null) {
+            stub.stop(0);
+        }
+    }
 
     private String registerReader(String username) throws Exception {
         String json = mockMvc.perform(post("/api/reader/register")
