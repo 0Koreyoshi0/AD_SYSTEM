@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { computed, reactive, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { BizError, request } from '../api/request'
-import { useAuth } from '../composables/useAuth'
 
 interface RegisterResponse {
   token: string
@@ -12,12 +11,17 @@ interface RegisterResponse {
   degraded: boolean
 }
 
+const route = useRoute()
 const accountType = ref<'MERCHANT' | 'CONSUMER'>('MERCHANT')
 const form = reactive({ username: '', shopName: '', nickname: '', password: '', confirm: '' })
 const loading = ref(false)
 const router = useRouter()
-const { save } = useAuth()
 
+/**
+ * 注册成功只提示、不自动登录：注册接口虽然返回 token，但注册后要让用户
+ * 重新登录一次，登录成功后再按 redirect / bindBack 回到原来要去的地方
+ * （例如从媒体站广告点击过来的绑定页 / 商品详情）。
+ */
 async function submit(): Promise<void> {
   if (!form.username || !form.password) {
     ElMessage.warning('请输入账号和密码')
@@ -32,22 +36,46 @@ async function submit(): Promise<void> {
   }
   loading.value = true
   try {
-    const data = await request.post<RegisterResponse>('/api/mall/register', {
+    await request.post<RegisterResponse>('/api/mall/register', {
       username: form.username,
       password: form.password,
       userType: accountType.value,
       shopName: form.shopName,
       nickname: form.nickname
     })
-    save(data.token, { mid: 0, role: data.userType, name: form.username, uid: data.uid })
-    ElMessage.success(data.degraded ? '注册成功（平台暂不可达，未绑定全局身份）' : '注册成功')
-    void router.push('/')
+    ElMessage.success('注册成功，请登录')
+    const query: Record<string, string> = { username: form.username }
+    for (const key of ['redirect', 'bindBack'] as const) {
+      const value = route.query[key]
+      if (typeof value === 'string' && value) {
+        query[key] = value
+      }
+    }
+    void router.push({ name: 'login', query })
   } catch (e) {
     ElMessage.error(e instanceof BizError ? e.message : '注册失败')
   } finally {
     loading.value = false
   }
 }
+
+/**
+ * 从广告点击过来的注册地址上可能带着 redirect / bindBack，
+ * 返回登录时把参数与账号一起带过去，登录后就能回到广告对应的位置。
+ */
+const loginLink = computed(() => {
+  const query: Record<string, string> = {}
+  if (form.username) {
+    query.username = form.username
+  }
+  for (const key of ['redirect', 'bindBack'] as const) {
+    const value = route.query[key]
+    if (typeof value === 'string' && value) {
+      query[key] = value
+    }
+  }
+  return Object.keys(query).length > 0 ? { name: 'login', query } : { name: 'login' }
+})
 </script>
 
 <template>
@@ -100,7 +128,7 @@ async function submit(): Promise<void> {
         </el-form-item>
       </el-form>
       <div class="back-row">
-        <RouterLink class="back-link" to="/login">已有账号？返回登录</RouterLink>
+        <RouterLink class="back-link" :to="loginLink">已有账号？返回登录</RouterLink>
       </div>
     </div>
   </div>

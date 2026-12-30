@@ -1,20 +1,24 @@
-﻿<script setup lang="ts">
-import { reactive, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { BizError, request } from '../api/request'
-import { useAuth } from '../composables/useAuth'
 
 interface RegisterResponse {
   token: string
   uid: string
 }
 
+const route = useRoute()
 const form = reactive({ username: '', nickname: '', password: '', confirm: '' })
 const loading = ref(false)
 const router = useRouter()
-const { save } = useAuth()
 
+/**
+ * 注册成功只提示、不自动登录：注册接口虽然返回 token，但注册后要让用户
+ * 重新登录一次，登录成功后再按 redirect 回到原来要去的地方
+ * （例如从广告点击过来的绑定页 / 商品详情）。
+ */
 async function submit(): Promise<void> {
   if (!form.username || !form.password) {
     ElMessage.warning('请输入账号和密码')
@@ -29,20 +33,35 @@ async function submit(): Promise<void> {
   }
   loading.value = true
   try {
-    const data = await request.post<RegisterResponse>('/api/viewer/register', {
+    await request.post<RegisterResponse>('/api/viewer/register', {
       username: form.username,
       password: form.password,
       nickname: form.nickname
     })
-    save(data.token, { mid: 0, role: 'VIEWER', name: form.username, uid: data.uid })
-    ElMessage.success('注册成功')
-    void router.push('/')
+    ElMessage.success('注册成功，请登录')
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+    if (redirect) {
+      void router.push({ name: 'login', query: { redirect, username: form.username } })
+    } else {
+      void router.push({ name: 'login', query: { username: form.username } })
+    }
   } catch (e) {
     ElMessage.error(e instanceof BizError ? e.message : '注册失败')
   } finally {
     loading.value = false
   }
 }
+
+/**
+ * 从广告点击过来的注册地址上可能带着 redirect（绑定页 / 商品详情），
+ * 返回登录时把 redirect 与账号一起带过去，登录后就能回到广告对应的位置。
+ */
+const loginLink = computed(() => {
+  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+  return redirect
+    ? { name: 'login', query: { redirect, username: form.username } }
+    : { name: 'login', query: form.username ? { username: form.username } : {} }
+})
 </script>
 
 <template>
@@ -79,7 +98,7 @@ async function submit(): Promise<void> {
         </el-form-item>
       </el-form>
       <div class="back-row">
-        <RouterLink class="back-link" to="/login">已有账号？返回登录</RouterLink>
+        <RouterLink class="back-link" :to="loginLink">已有账号？返回登录</RouterLink>
       </div>
     </div>
   </div>

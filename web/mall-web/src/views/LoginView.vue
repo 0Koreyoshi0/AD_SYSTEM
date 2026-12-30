@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { BizError, request } from '../api/request'
@@ -16,7 +16,11 @@ const route = useRoute()
 const router = useRouter()
 const { save } = useAuth()
 const loading = ref(false)
-const form = reactive({ username: '', password: '' })
+// 从注册页跳过来时会把刚注册的账号带在 username 参数里，这里直接填上，用户只需输密码
+const form = reactive({
+  username: typeof route.query.username === 'string' ? route.query.username : '',
+  password: ''
+})
 const showPassword = ref(false)
 
 async function submit(): Promise<void> {
@@ -48,6 +52,18 @@ async function submit(): Promise<void> {
     loading.value = false
   }
 }
+
+/** 登录页如果是被广告点击 / 注册页带 redirect、bindBack 过来的，去注册时也要把参数传下去。 */
+const registerLink = computed(() => {
+  const query: Record<string, string> = {}
+  for (const key of ['redirect', 'bindBack'] as const) {
+    const value = route.query[key]
+    if (typeof value === 'string' && value) {
+      query[key] = value
+    }
+  }
+  return Object.keys(query).length > 0 ? { name: 'register', query } : { name: 'register' }
+})
 </script>
 
 <template>
@@ -95,7 +111,7 @@ async function submit(): Promise<void> {
         </el-form-item>
       </el-form>
       <div class="register-row">
-        <RouterLink class="register-link" to="/register">注册账号</RouterLink>
+        <RouterLink class="register-link" :to="registerLink">注册账号</RouterLink>
       </div>
     </div>
   </div>
